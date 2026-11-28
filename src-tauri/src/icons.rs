@@ -33,7 +33,7 @@ fn cache() -> &'static Mutex<HashMap<(String, u32), String>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn thumbnail(path: &str, size: u32) -> windows::core::Result<Option<String>> {
+pub(crate) fn thumbnail(path: &str, size: u32) -> windows::core::Result<Option<String>> {
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))?.get()?;
     let thumb = file.GetThumbnailAsync(ThumbnailMode::SingleItem, size, ThumbnailOptions::default())?.get()?;
     let len = thumb.Size()? as u32;

@@ -138,6 +138,11 @@ export const api = {
   // wallpaper
   wallpaperGet: () => invoke<string | null>("wallpaper_get"),
   setWallpaper: (path: string) => invoke("wallpaper_set", { path }),
+  /** Sets the wallpaper with the circular reveal from the centre of the screen. */
+  wallpaperReveal: (path: string) => invoke("wallpaper_reveal", { path }),
+  wallpaperRevealTarget: () => invoke<string | null>("wallpaper_reveal_target"),
+  wallpaperRevealDone: (apply: boolean) => invoke("wallpaper_reveal_done", { apply }),
+  wallpaperImage: (path: string, size: number) => invoke<string | null>("wallpaper_image", { path, size }),
   listImages: (dir: string) => invoke<string[]>("list_images", { dir }),
   defaultWallpapers: () => invoke<string[]>("default_wallpapers"),
   // power

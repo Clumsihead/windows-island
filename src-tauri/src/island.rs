@@ -58,6 +58,9 @@ pub struct Island {
     /// Shown over an app because the hotkey was pressed.
     pub forced: AtomicBool,
     pub click_through: AtomicBool,
+    /// The wallpaper reveal is playing: keep the island exactly as it is (no collapse on blur or on
+    /// cursor-leave, and no show/hide/tuck changes caused by the temporary overlay window).
+    pub reveal_active: AtomicBool,
     /// Logical px, relative to the window: the island's *target* shape.
     pub rect: Mutex<Rect>,
     /// Window top-left in physical px + monitor scale factor.
@@ -83,6 +86,7 @@ impl Island {
             foreground_running: Arc::new(AtomicBool::new(true)),
             forced: AtomicBool::new(false),
             click_through: AtomicBool::new(true),
+            reveal_active: AtomicBool::new(false),
             rect: Mutex::new(Rect {
                 x: 140.0,
                 y: 0.0,
@@ -350,6 +354,9 @@ pub fn open_tab(app: &AppHandle, tab: &str) {
 
 pub fn on_blur(app: &AppHandle) {
     let st = app.state::<Island>();
+    if st.reveal_active.load(SeqCst) {
+        return; // the reveal overlay opening is not the user leaving
+    }
     // Blur is the dismissal policy for keyboard-summoned (held) opens only.
     // Hover-opened islands are non-activating and dismiss through the cursor
     // leave timer; transient focus changes must not collapse them.
@@ -468,7 +475,7 @@ pub fn start_hover_loop(app: AppHandle) {
                 }
             } else {
                 in_since = None;
-                if soft || st.held.load(SeqCst) || st.pinned.load(SeqCst) {
+                if soft || st.held.load(SeqCst) || st.pinned.load(SeqCst) || st.reveal_active.load(SeqCst) {
                     out_since = None;
                 } else {
                     let t = *out_since.get_or_insert_with(Instant::now);
