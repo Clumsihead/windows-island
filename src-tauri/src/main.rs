@@ -3,7 +3,6 @@
 mod apps;
 mod audio;
 mod clipboard;
-mod colormath;
 mod devices;
 mod foreground;
 mod gpu;
@@ -11,7 +10,6 @@ mod hw;
 mod icons;
 mod island;
 mod media;
-mod nightlight;
 mod radio;
 mod scroll;
 mod settings;
@@ -116,6 +114,8 @@ fn main() {
             apps::apps_list,
             apps::apps_launch,
             system::open_settings,
+            system::autostart_get,
+            system::autostart_set,
             system::wallpaper_set,
             system::wallpaper_reveal,
             system::wallpaper_reveal_target,
@@ -132,7 +132,6 @@ fn main() {
             hw::dark_mode_get,
             hw::dark_mode_set,
             hw::network_info,
-            nightlight::night_set,
             audio::audio_device,
             icons::icons_get,
             clipboard::clipboard_pin,
@@ -190,7 +189,6 @@ fn main() {
             foreground::start(handle.clone());
             updater::start(handle.clone());
             hw::start_brightness_watcher(handle.clone());
-            nightlight::start(handle.clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -205,21 +203,10 @@ fn main() {
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
-            nightlight::reset(); // never leave the screen tinted behind
             handle
                 .state::<island::Island>()
                 .foreground_running
                 .store(false, std::sync::atomic::Ordering::SeqCst);
-            // Never leave the screen tinted after the island is gone.
-            let night_on = handle
-                .state::<settings::SettingsState>()
-                .current
-                .lock()
-                .map(|s| s.night_enabled)
-                .unwrap_or(false);
-            if night_on {
-                nightlight::reset();
-            }
         }
     });
 }

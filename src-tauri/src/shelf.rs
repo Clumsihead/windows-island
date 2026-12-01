@@ -18,11 +18,13 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
 use windows::core::{implement, BOOL, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{
-    GlobalFree, DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, HANDLE, HGLOBAL,
-    HWND, POINT,
+    COLORREF, GlobalFree, DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, HANDLE,
+    HGLOBAL, HWND, POINT, SIZE,
 };
+use windows::Win32::Graphics::Gdi::{DeleteObject, GetObjectW, BITMAP, HBITMAP};
 use windows::Win32::System::Com::{
-    CoTaskMemFree, IDataObject, DVASPECT_CONTENT, FORMATETC, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL,
+    CoCreateInstance, CoTaskMemFree, IDataObject, CLSCTX_INPROC_SERVER, DVASPECT_CONTENT, FORMATETC,
+    STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL,
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
@@ -34,9 +36,11 @@ use windows::Win32::System::Ole::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::Shell::{
-    Common::ITEMIDLIST, BHID_DataObject, IShellItemArray, SHCreateShellItemArrayFromIDLists,
-    SHFileOperationW, SHParseDisplayName, DROPFILES, FOF_ALLOWUNDO, FOF_NOCONFIRMATION,
-    FOF_NOERRORUI, FOF_SILENT, FO_DELETE, SHFILEOPSTRUCTW,
+    Common::ITEMIDLIST, BHID_DataObject, IDragSourceHelper, IShellItemArray,
+    IShellItemImageFactory, SHCreateItemFromParsingName, SHCreateShellItemArrayFromIDLists,
+    SHFileOperationW, SHParseDisplayName, CLSID_DragDropHelper, DROPFILES, FOF_ALLOWUNDO,
+    FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE, SHDRAGIMAGE, SHFILEOPSTRUCTW,
+    SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
@@ -635,6 +639,79 @@ unsafe fn add_hdrop(data: &IDataObject, paths: &[String], log: &Option<PathBuf>)
     }
 }
 
+/// The picture Windows carries under the cursor for a drag: the shell's icon of the item, as a
+/// 32-bit bitmap with alpha (which is what the drag helper needs to key the background out).
+/// `None` just means the drag runs with the plain cursor, exactly as it did before.
+unsafe fn drag_image(path: &str) -> Option<(HBITMAP, SIZE)> {
+    let wide = HSTRING::from(path);
+    let item: IShellItemImageFactory = SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None).ok()?;
+    let wanted = 96;
+    let bitmap = item
+        .GetImage(
+            SIZE {
+                cx: wanted,
+                cy: wanted,
+            },
+            SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK,
+        )
+        .ok()?;
+    // The shell can answer with a different size than the one asked for (an icon may come back
+    // at its only size), so the bitmap's real dimensions are read back rather than assumed.
+    let mut info = BITMAP::default();
+    let got = GetObjectW(
+        bitmap.into(),
+        std::mem::size_of::<BITMAP>() as i32,
+        Some(&mut info as *mut BITMAP as *mut _),
+    );
+    let size = if got > 0 && info.bmWidth > 0 && info.bmHeight > 0 {
+        SIZE {
+            cx: info.bmWidth,
+            cy: info.bmHeight,
+        }
+    } else {
+        SIZE {
+            cx: wanted,
+            cy: wanted,
+        }
+    };
+    Some((bitmap, size))
+}
+
+/// Hands the icon to the OLE drag helper so it paints it under the cursor. Failures are only
+/// logged: the drag works either way, it just shows the plain effect cursor.
+unsafe fn attach_drag_image(data: &IDataObject, paths: &[String], log: &Option<PathBuf>) {
+    let Some(path) = paths.first() else { return };
+    let Some((bitmap, size)) = drag_image(path) else {
+        drag_log(log, format!("no icon for {path}"));
+        return;
+    };
+    let image = SHDRAGIMAGE {
+        sizeDragImage: size,
+        // The cursor sits in the middle of the picture, the way Explorer's own drags look.
+        ptOffset: POINT {
+            x: size.cx / 2,
+            y: size.cy / 2,
+        },
+        hbmpDragImage: bitmap,
+        crColorKey: COLORREF(0),
+    };
+    let set =
+        CoCreateInstance::<_, IDragSourceHelper>(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER)
+            .and_then(|helper| helper.InitializeFromBitmap(&image, data));
+    match set {
+        Ok(()) => drag_log(
+            log,
+            format!(
+                "drag image {}x{} from {path}",
+                image.sizeDragImage.cx, image.sizeDragImage.cy
+            ),
+        ),
+        Err(e) => drag_log(log, format!("drag image failed: {e:?}")),
+    }
+    // The helper has its own copy by now.
+    let _ = DeleteObject(bitmap.into());
+}
+
 unsafe fn drag_source(paths: &[String], log: &Option<PathBuf>) -> Result<(), String> {
     let _ = OleInitialize(None);
     let mut pidls: Vec<*const ITEMIDLIST> = Vec::new();
@@ -671,6 +748,7 @@ unsafe fn drag_source(paths: &[String], log: &Option<PathBuf>) -> Result<(), Str
         }
     };
     add_hdrop(&data, paths, log);
+    attach_drag_image(&data, paths, log);
 
     let source: IDropSource = DragSource.into();
     let mut effect = DROPEFFECT_NONE;

@@ -16,6 +16,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, onShelf, ShelfData, ShelfEntry, ShelfFolder } from "../api";
 import { bytes, useIcons } from "../hooks";
+import { useActivePill } from "../ui";
 import { CATEGORY_LABEL, CHIPS, type Category } from "../shelf";
 import {
   backLabel,
@@ -37,6 +38,10 @@ type Row = {
   pinned: boolean;
 };
 type Filter = "all" | Category;
+
+/** A file drag that has reached this window while a folder is open. `paths` are the items being
+ * carried, so the overlay can show their real icons instead of a generic folder glyph. */
+type Incoming = { paths: string[]; phase: "over" | "copying" | "done" };
 
 const sep = (base: string) => (base.endsWith("\\") || base.endsWith("/") ? base : base + "\\");
 
@@ -65,6 +70,9 @@ export default function ShelfTab({ flash }: TabProps) {
   const [draft, setDraft] = useState("");
   const gridRef = useRef<HTMLDivElement>(null);
   const pointer = useRef<{ x: number; y: number; paths: string[]; fired: boolean } | null>(null);
+  // What is being dragged in over the open folder, and when its "copied" note goes away.
+  const [incoming, setIncoming] = useState<Incoming | null>(null);
+  const incomingTimer = useRef<number | null>(null);
   // The inline rename input can fire Enter and then blur; the ref makes the second one a no-op.
   const renamingRef = useRef<string | null>(null);
   // Sidebar tree: which folders are unfolded, and their subfolders (listed lazily, then cached).
@@ -173,6 +181,12 @@ export default function ShelfTab({ flash }: TabProps) {
     shown.map((r) => r.path),
     96
   );
+  // Separate lookup: the dragged-in paths are not on the shelf yet (and not in `shown`).
+  const incomingIcon = useIcons(incoming?.paths ?? [], 96);
+  // One pill slides to the active filter chip, the same way the tab bar's does.
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const chipPill = useActivePill(filtersRef, filter);
+
   const hasOther = rows.some((r) => !r.isDir && r.category === "other");
   const chips = hasOther ? [...CHIPS, { id: "other" as const, label: "Other" }] : CHIPS;
 
@@ -506,25 +520,46 @@ export default function ShelfTab({ flash }: TabProps) {
     api.shelfDragOut(p.paths).catch((err) => flash(String(err)));
   };
 
-  // Dropping files on an open folder copies them in (any type, name clashes get a suffix).
+  // Dropping files on an open folder copies them in (any type, name clashes get a suffix). While
+  // the drag is over the window, an overlay shows the icons of the items being carried, so the
+  // folder is never a drop into the dark.
   useEffect(() => {
-    if (view.kind !== "folder") return;
+    if (view.kind !== "folder") {
+      setIncoming(null);
+      return;
+    }
     const dir = view.path;
     const off = getCurrentWebview().onDragDropEvent((event) => {
       const p = event.payload;
-      if (p.type !== "drop") return;
-      const paths = p.paths ?? [];
-      if (!paths.length) return;
-      api
-        .shelfCopyInto(dir, paths)
-        .then((n) => {
-          flash(`Copied ${n} item${n === 1 ? "" : "s"} here`);
-          loadDir(dir);
-        })
-        .catch((e) => flash(String(e)));
+      if (p.type === "leave") {
+        // A drag that left takes the overlay with it; "copying"/"done" stay for their moment.
+        setIncoming((cur) => (cur && cur.phase !== "over" ? cur : null));
+        return;
+      }
+      if (p.type === "drop") {
+        const paths = p.paths ?? [];
+        if (!paths.length) return;
+        setIncoming({ paths, phase: "copying" });
+        api
+          .shelfCopyInto(dir, paths)
+          .then((n) => {
+            setIncoming({ paths, phase: "done" });
+            flash(`Copied ${n} item${n === 1 ? "" : "s"} here`);
+            loadDir(dir);
+            if (incomingTimer.current) window.clearTimeout(incomingTimer.current);
+            incomingTimer.current = window.setTimeout(() => setIncoming(null), 900);
+          })
+          .catch((e) => {
+            setIncoming(null);
+            flash(String(e));
+          });
+        return;
+      }
+      if (p.type === "enter" && p.paths?.length) setIncoming({ paths: p.paths, phase: "over" });
     });
     return () => {
       off.then((f) => f());
+      if (incomingTimer.current) window.clearTimeout(incomingTimer.current);
     };
   }, [view, loadDir, flash]);
 
@@ -557,7 +592,13 @@ export default function ShelfTab({ flash }: TabProps) {
           onChange={(e) => setQ(e.target.value)}
           placeholder={view.kind === "folder" ? `Search ${title}` : "Search the shelf"}
         />
-        <div className="filters shelf-filters">
+        <div className="filters shelf-filters" ref={filtersRef}>
+          {chipPill && (
+            <span
+              className="tabpill"
+              style={{ width: chipPill.w, height: chipPill.h, transform: `translate(${chipPill.x}px, ${chipPill.y}px)` }}
+            />
+          )}
           {chips.map((c) => (
             <button key={c.id} className={filter === c.id ? "on" : ""} onClick={() => setFilter(c.id)}>
               {c.label}
@@ -617,6 +658,40 @@ export default function ShelfTab({ flash }: TabProps) {
         </aside>
 
         <section className="shelf-main">
+          {incoming && view.kind === "folder" && (
+            <div className={`folderdrop ${incoming.phase === "over" ? "over" : ""}`}>
+              <div className="folderdrop-icons">
+                {incoming.paths.slice(0, 4).map((p) => {
+                  const img = incomingIcon(p);
+                  return (
+                    <span key={p} className="folderdrop-ico">
+                      {img ? (
+                        <img src={img} alt="" draggable={false} />
+                      ) : (
+                        <Folder size={44} strokeWidth={1.2} />
+                      )}
+                    </span>
+                  );
+                })}
+                {incoming.paths.length > 4 && (
+                  <span className="folderdrop-more">+{incoming.paths.length - 4}</span>
+                )}
+              </div>
+              <div className="drop-line">
+                {incoming.phase === "copying" ? (
+                  <b>
+                    Copying {incoming.paths.length} item{incoming.paths.length === 1 ? "" : "s"}…
+                  </b>
+                ) : incoming.phase === "done" ? (
+                  <b>Copied here</b>
+                ) : (
+                  <span>
+                    Drop to copy into <b>{title}</b>
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
           <div className="shelf-crumbs">
             {view.kind !== "shelf" && (
               <>

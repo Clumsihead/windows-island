@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, Star, Trash2 } from "lucide-react";
 import { api, AppEntry } from "../api";
 import { useIcons, useLocal } from "../hooks";
+import { useActivePill } from "../ui";
 import type { TabProps } from "../App";
 
 const BUILTIN: AppEntry[] = [
@@ -28,6 +29,9 @@ export default function Apps({ flash, collapse }: TabProps) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({ name: "", text: "" });
   const listRef = useRef<HTMLDivElement>(null);
+  // The selection bar slides between rows the same way the tab pill slides between tabs; the row's
+  // own `.sel` background is cleared in CSS so only this moves.
+  const selPill = useActivePill(listRef, sel, ".arow2.sel");
 
   useEffect(() => {
     api.apps().then(setApps).catch(() => {});
@@ -105,6 +109,12 @@ export default function Apps({ flash, collapse }: TabProps) {
       </div>
 
       <div className="alist" ref={listRef} data-scroll>
+        {selPill && (
+          <span
+            className="tabpill selpill"
+            style={{ width: selPill.w, height: selPill.h, transform: `translate(${selPill.x}px, ${selPill.y}px)` }}
+          />
+        )}
         {sections.map((s) => (
           <div key={s.title}>
             <div className="sec">

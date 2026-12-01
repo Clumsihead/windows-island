@@ -20,6 +20,37 @@ use crate::island::Island;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// Whether Windows starts the island when the user signs in. This is the same switch the tray's
+/// "Launch at login" item flips, so it is read from the OS rather than from settings.json.
+#[tauri::command]
+pub fn autostart_get(app: AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+pub fn autostart_set(app: AppHandle, enabled: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let launch = app.autolaunch();
+    let changed = if enabled {
+        launch.enable()
+    } else {
+        launch.disable()
+    };
+    changed.map_err(|e| format!("Could not change launch at login: {e}"))?;
+    // The tray has the same switch; keep its tick right when Settings changes it.
+    if let Some(item) = app
+        .state::<crate::settings::SettingsState>()
+        .autostart_item
+        .lock()
+        .unwrap()
+        .as_ref()
+    {
+        let _ = item.set_checked(enabled);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn open_settings(page: String) -> Result<(), String> {
     let uri = match page.as_str() {
@@ -27,7 +58,6 @@ pub fn open_settings(page: String) -> Result<(), String> {
         "bluetooth" => "ms-settings:bluetooth",
         "sound" => "ms-settings:sound",
         "display" => "ms-settings:display",
-        "nightlight" => "ms-settings:nightlight",
         "battery" => "ms-settings:batterysaver",
         _ => return Err("Unsupported settings page".into()),
     };

@@ -1,4 +1,35 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+
+/** Where the active item of a row sits, so a single element can slide to it instead of a highlight
+ * popping in. `selector` picks that item (`.on` unless the row names it differently). The row has to
+ * be `position: relative`. Re-measured when the active item changes, when the row or its children
+ * resize (a late extra chip, a shorter list) and when web fonts finish loading. */
+export function useActivePill(
+  row: RefObject<HTMLElement | null>,
+  active: unknown,
+  selector = ".on"
+) {
+  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const measure = () => {
+      const on = el.querySelector<HTMLElement>(selector);
+      setPill(
+        on
+          ? { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight }
+          : null
+      );
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    Array.from(el.children).forEach((child) => ro.observe(child));
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => ro.disconnect();
+  }, [row, active, selector]);
+  return pill;
+}
 
 export function Ring({
   pct, color, size = 120, stroke = 12, children,

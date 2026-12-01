@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bluetooth, ChevronDown, ChevronUp, Moon, Sun, Volume, Volume1, Volume2, VolumeX, Wifi } from "lucide-react";
+import { Bluetooth, ChevronDown, ChevronUp, Sun, Volume, Volume1, Volume2, VolumeX, Wifi } from "lucide-react";
 import { api, Audio, BatteryInfo, Media, NetInfo, onBrightness, Radios } from "../api";
 import { AudioPanel, BluetoothPanel, WifiPanel } from "./Panels";
 import { usePoll } from "../hooks";
@@ -84,10 +84,9 @@ const volumeIcon = (muted: boolean, v: number) =>
   <Volume2 size={ICO} strokeWidth={STROKE} />;
 
 export default function Controls({
-  flash, media, art, onPanel, night, onNight,
+  flash, media, art, onPanel,
 }: TabProps & {
   media: Media; art: string | null; onPanel?: (panel: "wifi" | "bluetooth" | "audio" | null) => void;
-  night: boolean; onNight: (on: boolean) => void;
 }) {
   const audio = usePoll<Audio | null>(api.audio, 700, null);
   const device = usePoll<string | null>(api.audioDevice, 4000, null);
@@ -109,8 +108,6 @@ export default function Controls({
   useEffect(() => { onPanel?.(panel); }, [panel, onPanel]);
   const [vol, setVol] = useState(0);
   const [bright, setBright] = useState<number | null>(null);
-  const [nightStrength, setNightStrength] = useState(35);
-  const nightTimer = useRef<number | undefined>(undefined);
   const draggingVol = useRef(false);
   const brightTimer = useRef<number | undefined>(undefined);
   const draggingBright = useRef(false);
@@ -120,7 +117,6 @@ export default function Controls({
     refreshRadios();
     api.darkGet().then(setDark).catch(() => {});
     api.brightnessGet().then(setBright).catch(() => setBright(null));
-    api.getSettings().then((s) => setNightStrength(s.nightStrength)).catch(() => {});
 
     // Follow brightness changes made anywhere else (Fn keys, the Windows Settings slider...).
     // While you're dragging the island's own slider we ignore these, so it doesn't fight your hand;
@@ -166,25 +162,6 @@ export default function Controls({
       setDark(!next);
       flash("Couldn't change the theme");
     });
-  };
-
-  // The island's own night light: a warm tint over every display (Windows has no supported way to
-  // change the strength of its built-in one, so this is separate from it).
-  const toggleNight = () => {
-    const next = !night;
-    onNight(next);
-    api.nightSet(next, nightStrength).catch((e) => {
-      onNight(!next);
-      flash(String(e));
-    });
-  };
-
-  const setNight = (v: number) => {
-    setNightStrength(v);
-    window.clearTimeout(nightTimer.current);
-    nightTimer.current = window.setTimeout(() => {
-      api.nightSet(true, v).catch(() => flash("Your display driver didn't accept the colour change"));
-    }, 120);
   };
 
   const setBrightness = (v: number) => {
@@ -260,13 +237,6 @@ export default function Controls({
           hint={bright === null ? "Brightness control works on laptop screens" : undefined} onChange={setBrightness}
           onDragStart={() => (draggingBright.current = true)}
         />
-        {night && (
-          <PillSlider
-            label="Night light strength" icon={<Moon size={ICO} strokeWidth={STROKE} />} value={nightStrength}
-            onChange={setNight}
-          />
-        )}
-
         {media.available && <MediaCard media={media} art={art} device={device} layout="wide" />}
         </>
       )}

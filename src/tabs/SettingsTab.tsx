@@ -46,6 +46,7 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
   const [visibility, setVisibility] = useState<Visibility>("peek");
   const [fullscreen, setFullscreen] = useState<FullscreenMode>("visible");
   const [autoUpdate, setAutoUpdate] = useState(false);
+  const [startup, setStartup] = useState(false);
   const [h24, toggleH24] = useHour24();
   const [status, setStatus] = useState<UpdaterStatus | null>(null);
   const [checking, setChecking] = useState(false);
@@ -76,6 +77,7 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
       setAutoUpdate(!!s.autoUpdate);
     };
     api.getSettings().then(apply).catch(() => {});
+    api.autostartGet().then(setStartup).catch(() => {});
     const off = onSettings(apply);
     refreshStatus();
     return () => {
@@ -202,6 +204,44 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
               }}
             >
               Hidden
+            </button>
+          </div>
+        </div>
+        <div className="srow">
+          <div>
+            Start with Windows
+            <small>
+              {startup
+                ? "The island opens on its own when you sign in. The tray menu has the same switch"
+                : "You start it yourself. Turn this on to have it open when you sign in"}
+            </small>
+          </div>
+          <div className="seg" role="group" aria-label="Start with Windows">
+            <button
+              className={startup ? "on" : ""}
+              onClick={() => {
+                if (startup) return;
+                setStartup(true);
+                api.autostartSet(true).catch(() => {
+                  api.autostartGet().then(setStartup).catch(() => {});
+                  flash("Couldn't add the island to your startup apps");
+                });
+              }}
+            >
+              On
+            </button>
+            <button
+              className={!startup ? "on" : ""}
+              onClick={() => {
+                if (!startup) return;
+                setStartup(false);
+                api.autostartSet(false).catch(() => {
+                  api.autostartGet().then(setStartup).catch(() => {});
+                  flash("Couldn't remove the island from your startup apps");
+                });
+              }}
+            >
+              Off
             </button>
           </div>
         </div>

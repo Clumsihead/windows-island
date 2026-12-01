@@ -43,7 +43,7 @@ Tray icon, right-click:
 - **Toggle island** `Ctrl+Alt+Shift+I`
 - **Visibility:** *Only on desktop* or *Everywhere (peek over apps)*
 - **In full screen:** *Keep visible* or *Hide*
-- **Launch at login**
+- **Launch at login** (also a switch in Settings → *Start with Windows*; both drive the same entry)
 - **Island size:** *Small*, *Medium*, *Large*
 - **Check for updates**
 - **Quit**
@@ -55,8 +55,8 @@ Nine tabs:
 - **Controls** — quick tiles for Wi-Fi, Bluetooth, audio, battery, dark mode and airplane mode.
   Wi-Fi and Bluetooth tiles open their own panels: scan and join networks (password prompt, forget a
   saved network), connect or disconnect paired Bluetooth devices, and pick the default output or
-  input audio device. Below them: volume, brightness and (when enabled) night-light strength
-  sliders, plus the now-playing card with album art, seek and prev/play/next.
+  input audio device. Below them: volume and brightness sliders, plus the now-playing card with
+  album art, seek and prev/play/next.
 - **Today** — clock (click to switch 12/24-hour), weather from Open-Meteo with a rough location
   from your IP address, this week's dates, a local note, and a countdown timer.
 - **Stats** — CPU, GPU and RAM rings, disk usage, current network throughput, uptime, the top apps
@@ -71,12 +71,10 @@ Nine tabs:
 - **Wallpaper** — pick from recent pictures, the Windows wallpapers or a folder of your own. The
   change plays a short reveal animation unless *reduce motion* is on.
 - **Power** — lock, sleep, restart and shut down. Everything but lock asks for a second click.
-- **Settings** — island size, clock format, visibility, full-screen behaviour, appearance
+- **Settings** — island size, clock format, visibility, full-screen behaviour, start with Windows,
+  appearance
   (classic or filled tiles, colour swatches, hue/intensity/brightness, transparency, text colour on
   filled tiles), update checks, and a list of the shortcuts.
-
-Night light here is the island's own warm tint. Windows has no supported way to change the strength
-of its built-in night light, so the two are separate.
 
 ## Where your data lives
 
@@ -152,11 +150,10 @@ Then `release.bat` (or `scripts/release.ps1`) commits, pushes and tags a release
   window that is actually there can be dropped on — and the card is painted just once the webview
   reports a real file drag. `shelf.rs` owns the shelf, the drop card and dragging items back out
   (a shell data object with `CF_HDROP` and `Shell ID List Array`, so Explorer and other apps accept
-  it).
+  it, plus the item's icon through the OLE drag helper, so the file or folder — not just the
+  cursor — follows the pointer).
 - **Scrolling.** A native mouse hook (`src-tauri/src/scroll.rs`) reports wheel steps even when the
   pointer is over another app; the webview has a fallback for when the hook can't be installed.
-- **Night light.** `nightlight.rs` applies a colour ramp to every display through the graphics
-  driver's gamma table, and always clears it when the island exits.
 
 ## Tuning
 

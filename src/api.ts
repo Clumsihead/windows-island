@@ -86,8 +86,6 @@ export type Settings = {
   visibility: Visibility;
   fullscreen: FullscreenMode;
   autoUpdate: boolean;
-  nightEnabled: boolean;
-  nightStrength: number;
 };
 export type UpdaterStatus = { configured: boolean; current: string; lastChecked: number | null; lastResult: string };
 
@@ -141,8 +139,9 @@ export const api = {
   brightnessGet: () => invoke<number | null>("brightness_get"),
   brightnessSet: (percent: number) => invoke("brightness_set", { percent }),
   openSettings: (page: string) => invoke("open_settings", { page }),
-  // the island's own night light (a warm tint over every display)
-  nightSet: (enabled: boolean, strength: number) => invoke("night_set", { enabled, strength }),
+  // whether Windows starts the island when the user signs in (same switch as the tray)
+  autostartGet: () => invoke<boolean>("autostart_get"),
+  autostartSet: (enabled: boolean) => invoke("autostart_set", { enabled }),
   // clipboard
   clips: () => invoke<Clip[]>("clipboard_history"),
   clipCopy: (id: string) => invoke("clipboard_copy", { id }),

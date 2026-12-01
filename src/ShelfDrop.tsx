@@ -3,6 +3,7 @@ import { Folder } from "lucide-react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
+import { useIcons } from "./hooks";
 
 type Phase = "idle" | "over" | "adding" | "done";
 
@@ -23,19 +24,38 @@ export default function ShelfDrop() {
   // not file drags (moving a window, painting a selection, a long click), so the card is only
   // painted once the webview reports a real file drag over it.
   const [overFiles, setOverFiles] = useState(false);
+  // The items being carried and where the cursor is. WebView2's drop target claims the drag and
+  // hides the picture the source (Explorer) was drawing, so the card paints its own: the item's
+  // real icon, centred on the pointer exactly where Windows would have put it.
+  const [carried, setCarried] = useState<string[]>([]);
+  const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
+  const icon = useIcons(carried.slice(0, 1), 96);
 
   useEffect(() => {
     let alive = true;
+    // Event positions are physical pixels from the webview's top-left corner; the page works in
+    // CSS pixels.
+    const at = (position: { x: number; y: number }) => {
+      const dpr = window.devicePixelRatio || 1;
+      return { x: position.x / dpr, y: position.y / dpr };
+    };
     const offDrop = getCurrentWebview().onDragDropEvent((event) => {
       if (!alive) return;
       const p = event.payload;
       if (p.type === "leave") {
+        setCarried([]);
+        setGhost(null);
         setPhase((s) => (s === "adding" || s === "done" ? s : "idle"));
         return;
       }
       setOverFiles(true);
+      setGhost(at(p.position));
+      if (p.type === "enter") setCarried(p.paths ?? []);
       if (p.type === "drop") {
         const paths = p.paths ?? [];
+        // The file is on the card now; nothing is being carried any more.
+        setCarried([]);
+        setGhost(null);
         setCount(paths.length);
         setPhase("adding");
         api
@@ -75,6 +95,8 @@ export default function ShelfDrop() {
     };
   }, []);
 
+  const ghostIcon = icon(carried[0]);
+
   return (
     <div className="dropwrap">
       {overFiles && (
@@ -94,6 +116,15 @@ export default function ShelfDrop() {
               <span>Drop here</span>
             )}
           </div>
+        </div>
+      )}
+      {overFiles && ghost && (
+        <div className="dropghost" style={{ left: ghost.x, top: ghost.y }}>
+          {ghostIcon ? (
+            <img src={ghostIcon} alt="" draggable={false} />
+          ) : (
+            <Folder size={72} strokeWidth={1.2} />
+          )}
         </div>
       )}
     </div>

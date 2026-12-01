@@ -7,6 +7,7 @@ import {
 import { usePoll, useClock, useHour24, formatTime, mmss } from "./hooks";
 import { useTimer } from "./timer";
 import { SpringBox, OPEN, RETAB, CLOSE, Box } from "./spring";
+import { useActivePill } from "./ui";
 import MediaCard from "./media";
 import Notch from "./notch";
 import Controls from "./tabs/Controls";
@@ -51,8 +52,6 @@ const NOTCH_W = 282;
 const NOTCH_W_MEDIA = 288;
 // Island height while a Controls panel is open. The window is 760px tall, so keep these below that.
 const PANEL_H = { wifi: 721, bluetooth: 644, audio: 644 } as const;
-// One more slider row (56px) and its gap: the Controls panel grows by this while the night light is on.
-const NIGHT_ROW = 70;
 // The media card (190px) and its gap: the Controls panel grows by this while something is loaded.
 const MEDIA_ROW = 204;
 // In "Everywhere" mode, with another app in front, the notch slides up until only this much of its
@@ -92,12 +91,15 @@ export default function App() {
   const [installing, setInstalling] = useState(false);
   const [nudgeOff, setNudgeOff] = useState(false); // "not now" for this update
   const [preset, setPreset] = useState<SizeKey>("medium");
-  const [night, setNight] = useState(false);
   const [dpr, setDpr] = useState(window.devicePixelRatio || 1);
   const boxRef = useRef<HTMLDivElement>(null);
   const spring = useRef<SpringBox | null>(null);
   const prevMode = useRef<Mode>("compact");
   const msgTimer = useRef<number | undefined>(undefined);
+  // The tab pill is placed from the real tab element, so it lines up exactly at any width and font;
+  // the CSS transition does the sliding.
+  const tabsRef = useRef<HTMLElement>(null);
+  const pill = useActivePill(tabsRef, tab);
 
   const media = usePoll<Media>(api.media, expanded ? 1000 : 2500, EMPTY_MEDIA);
   const now = useClock(!expanded);
@@ -159,13 +161,9 @@ export default function App() {
     api.getSettings()
       .then((s) => {
         setPreset(s.size);
-        setNight(s.nightEnabled);
       })
       .catch(() => {});
-    const off = onSettings((s) => {
-      setPreset(s.size);
-      setNight(s.nightEnabled);
-    });
+    const off = onSettings((s) => setPreset(s.size));
     const onResize = () => setDpr(window.devicePixelRatio || 1);
     window.addEventListener("resize", onResize);
     return () => {
@@ -239,13 +237,13 @@ export default function App() {
       : "compact"
     : "full";
   const base = TABS.find((t) => t.name === tab)!;
-  // Controls grows when one of its panels (Wi-Fi, Bluetooth...) is open, by a row while the
-  // night light is on, and by the media card while something is loaded. Must stay under the window's 760px height.
+  // Controls grows when one of its panels (Wi-Fi, Bluetooth...) is open, and by the media card while
+  // something is loaded. Must stay under the window's 760px height.
   const size =
     tab === "Controls" && controlsPanel
       ? { ...base, h: PANEL_H[controlsPanel] }
       : tab === "Controls"
-      ? { ...base, h: base.h + (night ? NIGHT_ROW : 0) + (media.available ? MEDIA_ROW : 0) }
+      ? { ...base, h: base.h + (media.available ? MEDIA_ROW : 0) }
       : base;
   const tuckedNow = tucked && !expanded; // only the bottom edge shows
   const target: Box =
@@ -401,7 +399,15 @@ export default function App() {
           {/* full: tabs */}
           <div className="v-panel" style={{ width: size.w, height: size.h }}>
             <header className="topbar">
-              <nav className="tabs">
+              <nav className="tabs" ref={tabsRef}>
+                {/* One pill for whichever tab is on. It is measured from that tab and slides, so a
+                    click or a wheel step carries the highlight across instead of fading it. */}
+                {pill && (
+                  <span
+                    className="tabpill"
+                    style={{ width: pill.w, height: pill.h, transform: `translate(${pill.x}px, ${pill.y}px)` }}
+                  />
+                )}
                 {TABS.map((t) => (
                   <button key={t.name} className={`tab ${tab === t.name ? "on" : ""}`} onClick={() => setTab(t.name)}>
                     {t.name}
@@ -412,7 +418,7 @@ export default function App() {
             </header>
             <section className="content" key={tab}>
               {tab === "Controls" && (
-                <Controls {...tabProps} media={media} art={art} onPanel={setControlsPanel} night={night} onNight={setNight} />
+                <Controls {...tabProps} media={media} art={art} onPanel={setControlsPanel} />
               )}
               {tab === "Today" && <Today {...tabProps} />}
               {tab === "Stats" && <StatsTab />}

@@ -127,10 +127,19 @@ small { font-size: 12.5px; color: var(--muted); }
 
 /* ============ tabs ============ */
 .topbar { position: absolute; top: 0; left: 0; right: 0; height: 64px; display: flex; justify-content: center; align-items: flex-start; padding-top: 16px; }
-.tabs { display: flex; gap: 6px; }
-.tab { padding: 8px 15px; border-radius: 999px; color: #8f8c7d; font-size: 14.5px; transition: background 180ms, color 180ms; }
+.tabs { position: relative; display: flex; gap: 6px; }
+.tab { position: relative; z-index: 1; padding: 8px 15px; border-radius: 999px; color: #8f8c7d; font-size: 14.5px; transition: color 180ms; }
 .tab:hover { color: var(--text); }
-.tab.on { background: #2b2910; color: #d9d06a; }
+.tab.on { color: #d9d06a; }
+/* The active-item pill: a single element that slides to whatever was just picked, whichever way it
+   was picked. Its width is set inline from the item it sits under. Used by the tab bar and by the
+   Shelf filter chips, which differ only in colour. */
+.tabpill { position: absolute; top: 0; left: 0; border-radius: 999px; pointer-events: none; will-change: transform, width, height; transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), width 260ms cubic-bezier(0.22, 1, 0.36, 1), height 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tabs .tabpill { background: #2b2910; }
+.shelf-filters .tabpill { background: var(--olive); }
+/* The Apps list selection bar: same shape and colour the row used to paint, now a moving element. */
+.selpill { background: var(--sel-bg); border-radius: 16px; }
+@media (prefers-reduced-motion: reduce) { .tabpill { transition: none; } }
 .update-btn { padding: 8px 18px; border-radius: 999px; background: var(--olive); color: var(--on-olive); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .tdot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--olive); margin-left: 7px; vertical-align: middle; box-shadow: 0 0 6px var(--olive); }
 .update-btn:disabled { opacity: 0.75; cursor: default; }
@@ -351,14 +360,14 @@ small { font-size: 12.5px; color: var(--muted); }
 
 /* ============ apps ============ */
 .apps { height: 100%; display: flex; flex-direction: column; gap: 10px; }
-.alist { flex: 1; min-height: 0; overflow: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #45413a transparent; }
-.sec { display: flex; align-items: center; justify-content: space-between; padding: 14px 6px 8px; font-size: 13px; letter-spacing: 0.6px; color: var(--muted); }
+.alist { position: relative; flex: 1; min-height: 0; overflow: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #45413a transparent; }
+.sec { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 14px 6px 8px; font-size: 13px; letter-spacing: 0.6px; color: var(--muted); }
 .sec button { display: flex; align-items: center; gap: 4px; color: var(--olive); font-size: 12.5px; }
 .snip-form { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; margin: 0 0 8px; }
 .snip-form input { background: var(--card); border-radius: 12px; padding: 9px 12px; font-size: 14px; }
 .snip-form button { background: var(--olive); color: var(--on-olive); border-radius: 12px; padding: 0 16px; font-weight: 600; }
-.arow2 { display: flex; align-items: center; gap: 13px; height: 52px; padding: 0 10px 0 14px; border-radius: 16px; cursor: pointer; }
-.arow2.sel { background: var(--sel-bg); }
+.arow2 { position: relative; z-index: 1; display: flex; align-items: center; gap: 13px; height: 52px; padding: 0 10px 0 14px; border-radius: 16px; cursor: pointer; }
+.arow2.sel { background: transparent; }
 .aico { width: 34px; height: 34px; flex: none; border-radius: 9px; overflow: hidden; display: grid; place-items: center; background: var(--card3); color: var(--olive); font-weight: 500; }
 .aico img { width: 100%; height: 100%; object-fit: contain; }
 .aname { flex: 1; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -433,7 +442,7 @@ small { font-size: 12.5px; color: var(--muted); }
 .wp.dragging .wp-t:first-child { color: var(--pink); }
 .wp-track:focus-visible { outline: 2px solid var(--pink); outline-offset: 7px; border-radius: 6px; }
 
-/* ============ controls: expandable panels (Wi-Fi, Bluetooth, Audio, Night light) ============ */
+/* ============ controls: expandable panels (Wi-Fi, Bluetooth, Audio) ============ */
 .controls { height: 100%; }
 .cpanel { flex: 1; min-height: 0; background: var(--card); border-radius: 28px; padding: 18px 22px 16px; display: flex; flex-direction: column; animation: content-in 240ms var(--ease) both; }
 .cpanel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -506,9 +515,11 @@ small { font-size: 12.5px; color: var(--muted); }
 .shelf { height: 100%; display: flex; flex-direction: column; gap: 12px; }
 .shelf .searchbar { padding-right: 10px; gap: 12px; }
 .shelf .searchbar input { min-width: 70px; }
-.shelf-filters { overflow-x: auto; scrollbar-width: none; flex: none; }
+.shelf-filters { position: relative; overflow-x: auto; scrollbar-width: none; flex: none; }
 .shelf-filters::-webkit-scrollbar { display: none; }
-.shelf-filters button { white-space: nowrap; padding: 8px 14px; }
+.shelf-filters button { position: relative; z-index: 1; white-space: nowrap; padding: 8px 14px; transition: color 180ms; }
+/* The pill carries the selected colour, so the chip itself stays clear and only its text changes. */
+.shelf-filters button.on { background: transparent; }
 .shelf-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 16px; }
 .shelf-side { min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 10px 4px 0; border-right: 1px solid #ffffff12; scrollbar-width: thin; scrollbar-color: #45413a transparent; }
 .shelf-sec { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 6px; font-size: 12.5px; letter-spacing: 0.7px; color: var(--muted); }
@@ -533,7 +544,7 @@ small { font-size: 12.5px; color: var(--muted); }
 .tree-name > svg { color: #d9c96a; flex: none; }
 .tree-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-hint { padding: 3px 6px 4px; color: var(--muted); font-size: 12.5px; }
-.shelf-main { min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.shelf-main { position: relative; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .shelf-crumbs { display: flex; align-items: center; gap: 4px; height: 40px; flex: none; font-size: 14.5px; color: var(--muted); }
 .shelf-crumbs button { color: #cfccbc; padding: 5px 8px; border-radius: 9px; display: flex; align-items: center; gap: 7px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shelf-crumbs button:hover { background: #ffffff10; color: var(--text); }
@@ -572,3 +583,18 @@ small { font-size: 12.5px; color: var(--muted); }
 .drop-folder { color: #d8bf5c; filter: drop-shadow(0 8px 14px #0008); }
 .drop-line { display: flex; align-items: center; gap: 10px; font-size: 20px; color: #8f8a63; letter-spacing: 0.2px; }
 .drop-line b { color: #e6ddb0; font-weight: 500; }
+/* Files dragged in over an open folder: the same card language as the top-edge drop card, but
+   carrying the icons of the items actually being dragged. pointer-events none so the drop still
+   lands on the window underneath. */
+.folderdrop { position: absolute; inset: 0; z-index: 30; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; border-radius: 24px; border: 1.5px dashed #9c9440; background: radial-gradient(115% 130% at 50% 0%, #24240ff2 0%, #131208f5 72%); box-shadow: 0 20px 60px #000a; backdrop-filter: blur(4px); animation: drop-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.folderdrop.over { border-color: #ded36a; box-shadow: 0 20px 70px #000c, inset 0 0 0 3px #ded36a22; }
+.folderdrop-icons { display: flex; align-items: center; gap: 10px; }
+.folderdrop-ico { width: 68px; height: 68px; display: grid; place-items: center; border-radius: 16px; background: #ffffff0a; border: 1px solid #ffffff10; }
+.folderdrop-ico img { max-width: 56px; max-height: 56px; object-fit: contain; }
+.folderdrop-ico svg { color: #d8bf5c; filter: drop-shadow(0 6px 10px #0008); }
+.folderdrop-more { font-size: 16px; color: #cfc79b; }
+/* The drag picture while files are carried over the drop card. The webview's drop target hides the
+   one the source app draws, so the card draws the item's icon at the pointer itself. */
+.dropghost { position: absolute; z-index: 5; width: 96px; height: 96px; display: grid; place-items: center; pointer-events: none; transform: translate(-50%, -50%); filter: drop-shadow(0 10px 18px #000b); }
+.dropghost img { max-width: 96px; max-height: 96px; object-fit: contain; }
+.dropghost svg { color: #d8bf5c; }

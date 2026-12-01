@@ -77,6 +77,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         &[&version, &sep_top, &toggle, &vis_menu, &fs_menu, &autostart, &size_menu, &updates, &sep, &quit],
     )?;
 
+    *app.state::<settings::SettingsState>().autostart_item.lock().unwrap() = Some(autostart.clone());
     let autostart_item = autostart.clone();
     let mut builder = TrayIconBuilder::new()
         .tooltip("Windows Island")
