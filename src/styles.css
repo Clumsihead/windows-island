@@ -161,6 +161,8 @@ small { font-size: 12.5px; color: var(--muted); }
 
 /* ============ controls ============ */
 .controls { display: flex; flex-direction: column; gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .qgrid { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 12px; row-gap: 12px; }
 /* Neutral tiles. The icon chip is a rounded square: solid light with a black glyph while the tile is
    on, a dim grey with a grey glyph while it is off. Tiles that open a panel end in a divider + chevron. */

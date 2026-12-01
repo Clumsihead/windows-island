@@ -13,8 +13,8 @@ import { initAppearance } from "./appearance";
 
 initAppearance(); // theme the island before the first paint
 
-// The wallpaper animation and the shelf drop card each run in their own window, which load this
-// same page.
+// The wallpaper animation, the shelf drop card and the What's new panel each run in their own
+// window, which load this same page.
 const label = (() => {
   try {
     return getCurrentWindow().label;
