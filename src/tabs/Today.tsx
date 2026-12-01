@@ -24,21 +24,23 @@ function ClockCard() {
 }
 
 function WeatherCard() {
-  const { weather, failed } = useWeather();
+  const { weather, failed, loading, refresh } = useWeather();
   if (!weather) {
     return (
-      <div className="card weather">
-        <small className="muted-note">{failed ? "Weather unavailable (offline?)" : "Loading weather…"}</small>
-      </div>
+      <button className="card weather" onClick={refresh} title="Try again">
+        <small className="muted-note">{failed ? "Weather unavailable — click to retry" : "Loading weather…"}</small>
+      </button>
     );
   }
   const { text, icon: Icon } = describe(weather.code);
+  const stale = failed && !loading;
   return (
-    <div className="card weather">
+    <button className="card weather" onClick={refresh} title={stale ? "Could not refresh — click to try again" : "Click to refresh"}>
       <Icon size={34} className="wx-icon" />
       <b className="wx-temp">{weather.temp}°C</b>
       <small>{text}{weather.city ? ` • ${weather.city}` : ""}</small>
-    </div>
+      {stale && <small className="wx-stale">Last known • click to refresh</small>}
+    </button>
   );
 }
 

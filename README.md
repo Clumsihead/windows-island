@@ -58,7 +58,8 @@ Nine tabs:
   input audio device. Below them: volume and brightness sliders, plus the now-playing card with
   album art, seek and prev/play/next.
 - **Today** — clock (click to switch 12/24-hour), weather from Open-Meteo with a rough location
-  from your IP address, this week's dates, a local note, and a countdown timer.
+  from your IP address (three key-less lookup services are tried in turn; click the card to
+  refresh), this week's dates, a local note, and a countdown timer.
 - **Stats** — CPU, GPU and RAM rings, disk usage, current network throughput, uptime, the top apps
   by RAM or CPU, and an internet speed test.
 - **Clipboard** — history of copied text with pin, paste and delete. It is kept in memory only,

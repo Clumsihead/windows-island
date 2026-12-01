@@ -1,9 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun } from "lucide-react";
 
 export type Weather = { temp: number; code: number; city: string; at: number };
+type Place = { lat: number; lon: number; city: string; at: number };
+
 const KEY = "island.weather";
+const PLACE_KEY = "island.weather-place";
 const MAX_AGE = 30 * 60 * 1000;
+const PLACE_MAX_AGE = 24 * 60 * 60 * 1000;
+const TIMEOUT = 8000;
 
 export function describe(code: number): { text: string; icon: typeof Sun } {
   if (code === 0) return { text: "Clear sky", icon: Sun };
@@ -17,57 +22,135 @@ export function describe(code: number): { text: string; icon: typeof Sun } {
   return { text: "Cloudy", icon: Cloud };
 }
 
-function cached(): Weather | null {
+function read<T>(key: string): T | null {
   try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Weather) : null;
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
   }
 }
 
-/**
- * Rough location from your IP address (ipwho.is), then the current weather from Open-Meteo.
- * Neither needs an account. Results are cached for 30 minutes, and nothing is requested
- * until the Today tab is opened.
- */
-export function useWeather(): { weather: Weather | null; failed: boolean } {
-  const [weather, setWeather] = useState<Weather | null>(cached);
-  const [failed, setFailed] = useState(false);
+function write(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage unavailable */
+  }
+}
 
-  useEffect(() => {
-    const have = cached();
-    if (have && Date.now() - have.at < MAX_AGE) return;
-    let alive = true;
-    (async () => {
-      try {
-        const loc = await (await fetch("https://ipwho.is/")).json();
-        if (!loc.success) throw new Error("no location");
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,weather_code`;
-        const w = await (await fetch(url)).json();
-        const next: Weather = {
-          temp: Math.round(w.current.temperature_2m),
-          code: w.current.weather_code,
-          city: loc.city ?? "",
-          at: Date.now(),
-        };
-        try {
-          localStorage.setItem(KEY, JSON.stringify(next));
-        } catch {
-          /* storage unavailable */
-        }
-        if (alive) {
-          setWeather(next);
-          setFailed(false);
-        }
-      } catch {
-        if (alive) setFailed(true);
+function coord(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** JSON from a URL: anything but a 2xx answer is an error, and nothing is allowed to hang. */
+async function json(url: string): Promise<any> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), TIMEOUT);
+  try {
+    const res = await fetch(url, { signal: stop.signal, cache: "no-store" });
+    if (!res.ok) throw new Error(`${res.status} from ${url}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Rough location from the IP address, with no account needed. Each of these rate-limits by IP, and
+ * on a shared connection someone else's traffic can use the allowance up, so they are tried in
+ * turn: one refusing us must not take the weather card down with it.
+ */
+const LOOKUPS: { url: string; pick: (d: any) => { lat: number | null; lon: number | null; city: string } | null }[] = [
+  {
+    url: "https://get.geojs.io/v1/ip/geo.json",
+    pick: (d) => ({ lat: coord(d?.latitude), lon: coord(d?.longitude), city: String(d?.city ?? "") }),
+  },
+  {
+    url: "https://ipinfo.io/json",
+    pick: (d) => {
+      const [lat, lon] = String(d?.loc ?? "").split(",");
+      return { lat: coord(lat), lon: coord(lon), city: String(d?.city ?? "") };
+    },
+  },
+  {
+    url: "https://ipwho.is/",
+    pick: (d) => (d?.success ? { lat: coord(d?.latitude), lon: coord(d?.longitude), city: String(d?.city ?? "") } : null),
+  },
+];
+
+async function locate(): Promise<Place> {
+  for (const source of LOOKUPS) {
+    try {
+      const hit = source.pick(await json(source.url));
+      if (hit && hit.lat !== null && hit.lon !== null) {
+        return { lat: hit.lat, lon: hit.lon, city: hit.city, at: Date.now() };
       }
-    })();
-    return () => {
-      alive = false;
-    };
+    } catch {
+      /* try the next one */
+    }
+  }
+  throw new Error("no location provider answered");
+}
+
+/** The location is kept for a day: it rarely changes, and looking it up is the fragile part. */
+async function place(): Promise<Place> {
+  const known = read<Place>(PLACE_KEY);
+  if (known && typeof known.lat === "number" && Date.now() - known.at < PLACE_MAX_AGE) return known;
+  const found = await locate();
+  write(PLACE_KEY, found);
+  return found;
+}
+
+async function current(p: Place): Promise<Weather> {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code`;
+  const now = (await json(url))?.current;
+  if (typeof now?.temperature_2m !== "number") throw new Error("no reading in the weather answer");
+  return { temp: Math.round(now.temperature_2m), code: coord(now.weather_code) ?? 0, city: p.city, at: Date.now() };
+}
+
+/**
+ * Current weather from Open-Meteo for a rough location from the IP address. Neither needs an
+ * account. Nothing is requested until the Today tab is opened; a reading is reused for 30 minutes
+ * and the location for a day.
+ *
+ * A failed refresh keeps the last reading on screen and reports `failed`, so the card can still
+ * show the temperature and offer a retry instead of going blank over one rate-limited lookup.
+ */
+export function useWeather(): { weather: Weather | null; failed: boolean; loading: boolean; refresh: () => void } {
+  const [weather, setWeather] = useState<Weather | null>(() => read<Weather>(KEY));
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const busy = useRef(false);
+
+  const load = useCallback(async (force: boolean) => {
+    if (busy.current) return;
+    const have = read<Weather>(KEY);
+    if (!force && have && Date.now() - have.at < MAX_AGE) {
+      setWeather(have);
+      return;
+    }
+    busy.current = true;
+    setLoading(true);
+    try {
+      const next = await current(await place());
+      write(KEY, next);
+      setWeather(next);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      busy.current = false;
+      setLoading(false);
+    }
   }, []);
 
-  return { weather, failed };
+  useEffect(() => {
+    void load(false);
+  }, [load]);
+
+  const refresh = useCallback(() => void load(true), [load]);
+
+  return { weather, failed, loading, refresh };
 }

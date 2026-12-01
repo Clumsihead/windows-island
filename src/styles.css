@@ -161,8 +161,6 @@ small { font-size: 12.5px; color: var(--muted); }
 
 /* ============ controls ============ */
 .controls { display: flex; flex-direction: column; gap: 14px; }
-.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .qgrid { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 12px; row-gap: 12px; }
 /* Neutral tiles. The icon chip is a rounded square: solid light with a black glyph while the tile is
    on, a dim grey with a grey glyph while it is off. Tiles that open a panel end in a divider + chevron. */
@@ -282,6 +280,7 @@ small { font-size: 12.5px; color: var(--muted); }
 .weather { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
 .wx-icon { color: #f4c63d; }
 .wx-temp { font-size: 30px; font-weight: 600; }
+.wx-stale { font-size: 11px; color: var(--muted); }
 .week { padding-bottom: 12px; display: flex; flex-direction: column; min-height: 0; }
 .week-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; margin: 2px 0 10px; }
 .wd { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 16px; }
