@@ -189,6 +189,38 @@ try {
 
         $touched = @()
 
+        # What's new notes for this build: the commit subjects since the previous tag. They ship
+        # inside the app (src/release-notes.ts) and are what the panel shows after the update, so a
+        # normal release always has real notes without anyone writing them by hand.
+        $prevTag = GitOut describe --tags --abbrev=0
+        $range = if ($prevTag) { "$prevTag..HEAD" } else { "HEAD" }
+        $subjects = @()
+        foreach ($line in @(GitOut log $range --no-merges --pretty=format:%s)) {
+            $s = "$line".Trim()
+            if (-not $s) { continue }
+            if ($s -match '^(Release v|Merge |Revert )') { continue }
+            $subjects += $s
+            if ($subjects.Count -ge 12) { break }
+        }
+        if ($subjects.Count -eq 0) { $subjects = @("Bug fixes and polish") }
+        $items = ($subjects | ForEach-Object { '    "' + ($_ -replace '\\', '\\\\' -replace '"', '\"') + '",' }) -join "`r`n"
+        $notesText = (@(
+            "/**"
+            " * What's new for this build. Written by scripts/release.ps1 from the commits in this release;"
+            " * reword it by hand if a line reads badly, it is only regenerated on the next release. The"
+            " * panel prefers it over the hand-written CHANGELOG in changelog.ts."
+            " */"
+            "export const RELEASE_NOTES: { version: string; items: string[] } = {"
+            "  version: `"$Version`","
+            "  items: ["
+            $items
+            "  ],"
+            "};"
+            ""
+        ) -join "`r`n")
+        WriteText "src/release-notes.ts" $notesText
+        $touched += "src/release-notes.ts"
+
         $re = New-Object System.Text.RegularExpressions.Regex('(?m)^version\s*=\s*"[^"]*"')
         WriteText "src-tauri/Cargo.toml" ($re.Replace($cargoText, "version = ""$Version""", 1))
         $touched += "src-tauri/Cargo.toml"

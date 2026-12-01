@@ -139,6 +139,8 @@ export const api = {
   brightnessGet: () => invoke<number | null>("brightness_get"),
   brightnessSet: (percent: number) => invoke("brightness_set", { percent }),
   openSettings: (page: string) => invoke("open_settings", { page }),
+  // the "What's new" panel lives in its own window; this just puts it away
+  whatsNewClose: () => invoke("whats_new_close"),
   // whether Windows starts the island when the user signs in (same switch as the tray)
   autostartGet: () => invoke<boolean>("autostart_get"),
   autostartSet: (enabled: boolean) => invoke("autostart_set", { enabled }),

@@ -129,16 +129,14 @@ export function onAccentFor(accent: string, override: string | null): string {
 
 function applyPanel(a: Appearance) {
   const root = document.documentElement;
-  if (a.panel !== "filled") {
-    root.removeAttribute("data-panel");
-    root.style.removeProperty("--accent");
-    root.style.removeProperty("--on-accent");
-    return;
-  }
+  // The accent is worked out for both styles: only the "filled" one paints its tiles with it, but
+  // anything that just wants to pick up the user's colour (the What's new panel, for one) can read
+  // it too, instead of falling back to the olive default.
   const accent = accentFor(a.color);
-  root.setAttribute("data-panel", "filled");
   root.style.setProperty("--accent", accent);
   root.style.setProperty("--on-accent", onAccentFor(accent, a.textColor));
+  if (a.panel === "filled") root.setAttribute("data-panel", "filled");
+  else root.removeAttribute("data-panel");
 }
 
 function apply(a: Appearance) {

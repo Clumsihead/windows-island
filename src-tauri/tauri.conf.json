@@ -49,6 +49,25 @@
         "skipTaskbar": true,
         "visible": true,
         "focus": false
+      },
+      {
+        "label": "whatsnew",
+        "url": "index.html",
+        "title": "What's new",
+        "width": 560,
+        "height": 430,
+        "x": -20000,
+        "y": -20000,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "focus": false
       }
     ],
     "security": {

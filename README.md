@@ -83,6 +83,7 @@ Everything stays on your PC, in `%APPDATA%\in.clumsihead.windowsisland`:
 - `settings.json` — size, visibility, full-screen mode, auto-update
 - `shelf.json` — the shelf
 - `first-run-done` — set once, so the launch-at-login default is only applied on the very first run
+- `last-version` — the version that ran last; a different one raises the "What's new" panel once
 - `last-update-check.txt`, `shelf-drag.log` — diagnostics, safe to delete
 
 Appearance and a few view preferences are kept in the webview's local storage instead.
@@ -130,6 +131,16 @@ It creates a key in `%USERPROFILE%\.tauri`, writes `src-tauri/tauri.updater.conf
 skip the updater entirely, so no key is needed to build.
 
 Then `release.bat` (or `scripts/release.ps1`) commits, pushes and tags a release for you.
+
+The first launch of a new version drops a small **What's new** panel out of the island. A normal
+release needs no work for this: `scripts/release.ps1` writes the commit subjects of the release into
+`src/release-notes.ts`, which ships inside the app and is what the panel shows. Bumping the version
+by hand instead falls back to the hand-written entries in `src/changelog.ts`, keyed by version, and
+a version with neither still opens the panel, just without a list.
+
+The panel is tied to version changes, not to starts: `last-version` in the app-data folder records
+the version that last ran, and a *different* one raises the panel once. A fresh install (nothing
+recorded) never shows it, and it can never appear twice for the same version.
 
 ## How it works
 

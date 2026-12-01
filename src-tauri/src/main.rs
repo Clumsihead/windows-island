@@ -19,6 +19,7 @@ mod system;
 mod textutil;
 mod tray;
 mod updater;
+mod whatsnew;
 mod winsys;
 
 use tauri::{Manager, RunEvent, WindowEvent};
@@ -116,6 +117,7 @@ fn main() {
             system::open_settings,
             system::autostart_get,
             system::autostart_set,
+            whatsnew::whats_new_close,
             system::wallpaper_set,
             system::wallpaper_reveal,
             system::wallpaper_reveal_target,
@@ -189,6 +191,7 @@ fn main() {
             foreground::start(handle.clone());
             updater::start(handle.clone());
             hw::start_brightness_watcher(handle.clone());
+            whatsnew::maybe_show(&handle);
             Ok(())
         })
         .on_window_event(|window, event| {

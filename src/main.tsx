@@ -7,6 +7,7 @@ import "./styles.css";
 import App from "./App";
 import WallpaperReveal from "./WallpaperReveal";
 import ShelfDrop from "./ShelfDrop";
+import WhatsNew from "./WhatsNew";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { initAppearance } from "./appearance";
 
@@ -24,6 +25,14 @@ const label = (() => {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {label === "wpreveal" ? <WallpaperReveal /> : label === "shelfdrop" ? <ShelfDrop /> : <App />}
+    {label === "wpreveal" ? (
+      <WallpaperReveal />
+    ) : label === "shelfdrop" ? (
+      <ShelfDrop />
+    ) : label === "whatsnew" ? (
+      <WhatsNew />
+    ) : (
+      <App />
+    )}
   </React.StrictMode>
 );
