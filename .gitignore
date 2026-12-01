@@ -5,17 +5,33 @@ src-tauri/target
 src-tauri/gen
 /release/
 
+# packaged installers and ad-hoc zips (releases are published, not committed)
+*.zip
+
 # editor / OS
 .vs
+.vscode/
 .idea
 Thumbs.db
+desktop.ini
+*.suo
+*.user
+.DS_Store
 
-# local AI-tool config (not part of the app)
+# local AI-tool config and chat attachments (not part of the app)
 .claude/
 .gitnexus/
+.freebuff/
+.cloud-attachments/
 AGENTS.md
 CODEX.md
 
-# local secrets, just in case
+# logs and local diagnostics
+*.log
+
+# local secrets, just in case (update-signing keys live in ~/.tauri, never here)
 .env
 .env.*
+!/.env.example
+*.key
+*.key.pub

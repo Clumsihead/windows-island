@@ -8,7 +8,7 @@ import MediaCard from "../media";
 import type { TabProps } from "../App";
 
 /** Every glyph in the Controls panel is drawn at this size, with the same thin stroke. */
-const ICO = 27;
+const ICO = 23;
 const STROKE = 2.2;
 
 function Tile({
@@ -25,7 +25,7 @@ function Tile({
       </button>
       {onMore && (
         <button className="qtile-more" onClick={onMore} aria-label={`${title} ${open ? "close" : "details"}`} aria-expanded={!!open}>
-          {open ? <ChevronUp size={22} strokeWidth={STROKE} /> : <ChevronDown size={22} strokeWidth={STROKE} />}
+          {open ? <ChevronUp size={19} strokeWidth={STROKE} /> : <ChevronDown size={19} strokeWidth={STROKE} />}
         </button>
       )}
     </div>
@@ -40,7 +40,7 @@ function Halved() {
 /** The airplane-mode mark: a solid plane pointing up (Material "flight"). */
 function Plane() {
   return (
-    <svg width={30} height={ICO} viewBox="0 0 24 24" preserveAspectRatio="none" fill="currentColor" aria-hidden>
+    <svg width={26} height={ICO} viewBox="0 0 24 24" preserveAspectRatio="none" fill="currentColor" aria-hidden>
       <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" />
     </svg>
   );
@@ -49,7 +49,7 @@ function Plane() {
 /** The battery mark: a chunky rounded body with a pill-shaped terminal (always the empty outline). */
 function BatteryMark() {
   return (
-    <svg width={27} height={16} viewBox="0 0 27 16" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden>
+    <svg width={24} height={14} viewBox="0 0 27 16" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden>
       <rect x="1.1" y="1.1" width="21.2" height="13.8" rx="5" />
       <rect x="23.8" y="4.8" width="2.4" height="6.4" rx="1.2" fill="currentColor" stroke="none" />
     </svg>

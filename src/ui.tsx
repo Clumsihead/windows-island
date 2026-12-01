@@ -31,7 +31,7 @@ export function PillSlider({
   const v = Math.max(0, Math.min(100, Math.round(value)));
   return (
     <label
-      className={`bslider ${disabled ? "disabled" : ""}`}
+      className={`bslider ${disabled ? "disabled" : ""} ${v < 14 ? "lo" : ""} ${v > 84 ? "hi" : ""}`}
       title={hint}
       onPointerDown={onDragStart}
       style={{ ["--v" as string]: `${v}%` } as CSSProperties}

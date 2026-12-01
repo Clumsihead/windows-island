@@ -5,12 +5,25 @@ import "@fontsource/rubik/500.css";
 import "@fontsource/rubik/600.css";
 import "./styles.css";
 import App from "./App";
+import WallpaperReveal from "./WallpaperReveal";
+import ShelfDrop from "./ShelfDrop";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { initAppearance } from "./appearance";
 
 initAppearance(); // theme the island before the first paint
 
+// The wallpaper animation and the shelf drop card each run in their own window, which load this
+// same page.
+const label = (() => {
+  try {
+    return getCurrentWindow().label;
+  } catch {
+    return "";
+  }
+})();
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    {label === "wpreveal" ? <WallpaperReveal /> : label === "shelfdrop" ? <ShelfDrop /> : <App />}
   </React.StrictMode>
 );

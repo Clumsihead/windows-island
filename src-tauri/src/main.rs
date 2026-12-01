@@ -15,6 +15,7 @@ mod nightlight;
 mod radio;
 mod scroll;
 mod settings;
+mod shelf;
 mod stats;
 mod system;
 mod textutil;
@@ -73,6 +74,7 @@ fn main() {
         .manage(island::Island::new())
         .manage(stats::StatsState::new())
         .manage(clipboard::ClipState::default())
+        .manage(shelf::ShelfState::default())
         .manage(apps::AppIndex::default())
         .manage(updater::UpdaterState::new(updater_configured))
         .manage(settings::SettingsState::default())
@@ -115,6 +117,10 @@ fn main() {
             apps::apps_launch,
             system::open_settings,
             system::wallpaper_set,
+            system::wallpaper_reveal,
+            system::wallpaper_reveal_target,
+            system::wallpaper_reveal_done,
+            system::wallpaper_image,
             system::power_action,
             system::wallpaper_get,
             system::list_images,
@@ -133,6 +139,22 @@ fn main() {
             clipboard::clipboard_remove,
             clipboard::clipboard_paste,
             clipboard::clipboard_paste_text,
+            shelf::shelf_list,
+            shelf::shelf_add,
+            shelf::shelf_remove,
+            shelf::shelf_pin,
+            shelf::shelf_clear,
+            shelf::shelf_folders_add,
+            shelf::shelf_folders_remove,
+            shelf::shelf_dir,
+            shelf::shelf_open,
+            shelf::shelf_reveal,
+            shelf::shelf_rename,
+            shelf::shelf_recycle,
+            shelf::shelf_copy_files,
+            shelf::shelf_copy_into,
+            shelf::shelf_drag_out,
+            shelf::shelf_drop_done,
             apps::recent_files,
             updater::update_check,
             updater::update_install,
@@ -147,6 +169,7 @@ fn main() {
 
             island::prepare(&win)?;
             settings::load(&handle);
+            shelf::load(&handle);
             tray::build(&handle)?;
 
             #[cfg(not(debug_assertions))]
@@ -161,6 +184,7 @@ fn main() {
 
             apps::index_in_background(handle.clone());
             clipboard::start(handle.clone());
+            shelf::start_watch(handle.clone());
             island::start_hover_loop(handle.clone());
             scroll::start(handle.clone());
             foreground::start(handle.clone());

@@ -13,6 +13,7 @@ import Controls from "./tabs/Controls";
 import Today from "./tabs/Today";
 import StatsTab from "./tabs/StatsTab";
 import ClipboardTab from "./tabs/ClipboardTab";
+import ShelfTab from "./tabs/Shelf";
 import Apps from "./tabs/Apps";
 import Wallpaper from "./tabs/Wallpaper";
 import PowerTab from "./tabs/PowerTab";
@@ -29,13 +30,14 @@ const SIZE_FACTOR: Record<SizeKey, number> = { small: 0.7, medium: 0.85, large: 
 const REF_DPR = 1.25;
 
 export type Tab =
-  | "Controls" | "Today" | "Stats" | "Clipboard" | "Apps" | "Wallpaper" | "Power" | "Settings";
+  | "Controls" | "Today" | "Stats" | "Clipboard" | "Shelf" | "Apps" | "Wallpaper" | "Power" | "Settings";
 // Panel size per tab, in logical px.
 const TABS: { name: Tab; w: number; h: number }[] = [
-  { name: "Controls", w: 940, h: 448 },
+  { name: "Controls", w: 820, h: 396 },
   { name: "Today", w: 1056, h: 532 },
   { name: "Stats", w: 1056, h: 404 },
   { name: "Clipboard", w: 1056, h: 536 },
+  { name: "Shelf", w: 1248, h: 720 },
   { name: "Apps", w: 940, h: 700 },
   { name: "Wallpaper", w: 1248, h: 376 },
   { name: "Power", w: 800, h: 200 },
@@ -48,11 +50,11 @@ const COMPACT_H = 38;
 const NOTCH_W = 282;
 const NOTCH_W_MEDIA = 288;
 // Island height while a Controls panel is open. The window is 760px tall, so keep these below that.
-const PANEL_H = { wifi: 750, bluetooth: 673, audio: 673 } as const;
-// One more slider row (66px) and its gap: the Controls panel grows by this while the night light is on.
-const NIGHT_ROW = 83;
-// The media card (150px) and its gap: the Controls panel grows by this while something is loaded.
-const MEDIA_ROW = 167;
+const PANEL_H = { wifi: 721, bluetooth: 644, audio: 644 } as const;
+// One more slider row (56px) and its gap: the Controls panel grows by this while the night light is on.
+const NIGHT_ROW = 70;
+// The media card (190px) and its gap: the Controls panel grows by this while something is loaded.
+const MEDIA_ROW = 204;
 // In "Everywhere" mode, with another app in front, the notch slides up until only this much of its
 // bottom edge (logical px) is left showing at the top of the screen.
 const TUCK_SHOW = 8;
@@ -415,6 +417,7 @@ export default function App() {
               {tab === "Today" && <Today {...tabProps} />}
               {tab === "Stats" && <StatsTab />}
               {tab === "Clipboard" && <ClipboardTab {...tabProps} />}
+              {tab === "Shelf" && <ShelfTab {...tabProps} />}
               {tab === "Apps" && <Apps {...tabProps} />}
               {tab === "Wallpaper" && <Wallpaper {...tabProps} />}
               {tab === "Power" && <PowerTab {...tabProps} />}

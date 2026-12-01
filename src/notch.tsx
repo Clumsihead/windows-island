@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Music2 } from "lucide-react";
 import { api, Media } from "./api";
 import { useIcons } from "./hooks";
+import { faviconUrl, isBrowser, siteOf } from "./source";
 
 const BARS = 5;
 /** How often the level is read while a track plays. ~12 times a second looks live without costing much. */
@@ -68,7 +69,10 @@ function LevelBars({ active }: { active: boolean }) {
   );
 }
 
-/** The icon of the app playing the media (Brave, Spotify...). Falls back to the album art, then a note. */
+/**
+ * The icon of what is playing. For a browser that is the website's favicon with the browser's icon as a
+ * small badge; for other apps it is the app's icon. Falls back to the album art, then a note.
+ */
 function SourceIcon({ media, art }: { media: Media; art: string | null }) {
   const [exe, setExe] = useState<string | null>(null);
   useEffect(() => {
@@ -81,8 +85,19 @@ function SourceIcon({ media, art }: { media: Media; art: string | null }) {
   }, [media.available, media.app]);
   const icon = useIcons([exe], 48)(exe);
   const src = icon ?? art;
+  const site = siteOf(media);
+  const [favFailed, setFavFailed] = useState(false);
+  useEffect(() => setFavFailed(false), [site]);
+  if (site && !favFailed) {
+    return (
+      <span className="src site" title={`${site} · ${media.app}`}>
+        <img className="fav" src={faviconUrl(site)} alt="" onError={() => setFavFailed(true)} />
+        {src && <img className="badge" src={src} alt="" />}
+      </span>
+    );
+  }
   return (
-    <span className="src" title={media.app || undefined}>
+    <span className="src" title={[site ?? (isBrowser(media.app) ? media.artist : ""), media.app].filter(Boolean).join(" · ") || undefined}>
       {src ? <img src={src} alt="" /> : <Music2 size={14} />}
     </span>
   );

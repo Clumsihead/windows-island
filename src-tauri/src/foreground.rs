@@ -216,6 +216,12 @@ pub fn start(app: AppHandle) {
 
             while running.load(SeqCst) {
                 record_foreground(&app, &mut last_fg);
+                // The wallpaper reveal opens a full-screen window of our own; don't let the desktop/
+                // full-screen state change (and tuck or hide the island) while it plays.
+                if app.state::<Island>().reveal_active.load(SeqCst) {
+                    std::thread::sleep(POLL);
+                    continue;
+                }
                 let blocker = find_blocker();
                 let desktop = blocker.is_none();
                 let fast = FAST.swap(false, SeqCst);

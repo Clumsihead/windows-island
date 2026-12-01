@@ -1,8 +1,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { api, onSettings, FullscreenMode, SizeKey, UpdateInfo, UpdaterStatus, Visibility } from "../api";
-import { useHour24 } from "../hooks";
+import { formatTime, useHour24 } from "../hooks";
 import {
+  DARK_TEXT,
   DEFAULT_APPEARANCE,
+  LIGHT_TEXT,
   MAX_LIGHTNESS,
   MIN_OPACITY,
   hexToHsl,
@@ -38,8 +40,6 @@ type Props = TabProps & {
   updatePct: number | null;
   onInstall: () => void;
 };
-
-const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export default function SettingsTab({ flash, update, installing, updatePct, onInstall }: Props) {
   const [size, setSize] = useState<SizeKey>("medium");
@@ -107,7 +107,7 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
     checkNote = result.text;
     noteClass = result.bad ? "bad" : "";
   } else if (status?.lastResult) {
-    checkNote = `${status.lastResult}${status.lastChecked ? ` at ${clock(status.lastChecked)}` : ""}`;
+    checkNote = `${status.lastResult}${status.lastChecked ? ` at ${formatTime(new Date(status.lastChecked), h24)}` : ""}`;
     noteClass = status.lastResult.startsWith("Check failed") ? "bad" : "";
   }
 
@@ -211,6 +211,20 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
         <h4>APPEARANCE</h4>
         <div className="srow">
           <div>
+            Controls style
+            <small>{look.panel === "filled" ? "Tiles and bars filled with your island colour" : "The original grey tiles"}</small>
+          </div>
+          <div className="seg" role="group" aria-label="Controls style">
+            {([["classic", "Classic"], ["filled", "Filled"]] as const).map(([key, label]) => (
+              <button key={key} className={look.panel === key ? "on" : ""} aria-pressed={look.panel === key}
+                onClick={() => setAppearance({ panel: key })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="srow">
+          <div>
             Island colour
             <small>Pick a preset, or fine-tune it below</small>
           </div>
@@ -292,6 +306,30 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
             <span className="rng-val">{look.opacity}%</span>
           </div>
         </div>
+        {look.panel === "filled" && (
+          <div className="srow">
+            <div>
+              Text on filled tiles
+              <small>Auto switches between white and dark to stay readable</small>
+            </div>
+            <div className="seg" role="group" aria-label="Text colour on filled tiles">
+              {([[null, "Auto"], [LIGHT_TEXT, "White"], [DARK_TEXT, "Dark"]] as const).map(([val, label]) => (
+                <button key={label} className={look.textColor === val ? "on" : ""} aria-pressed={look.textColor === val}
+                  onClick={() => setAppearance({ textColor: val })}>
+                  {label}
+                </button>
+              ))}
+              <input
+                className={`txtpick${look.textColor && look.textColor !== LIGHT_TEXT && look.textColor !== DARK_TEXT ? " on" : ""}`}
+                type="color"
+                value={look.textColor ?? LIGHT_TEXT}
+                title="Custom text colour"
+                aria-label="Custom text colour"
+                onChange={(e) => setAppearance({ textColor: e.target.value })}
+              />
+            </div>
+          </div>
+        )}
         {!isDefaultAppearance(look) && (
           <div className="srow tight">
             <span>Back to the original look</span>

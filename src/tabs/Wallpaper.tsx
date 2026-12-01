@@ -45,14 +45,19 @@ export default function Wallpaper({ flash }: TabProps) {
         .filter((v) => Math.abs(v.o) <= 4),
     [items, sel, n, wrap, half]
   );
-  const thumb = useIcons(rendered.filter((v) => Math.abs(v.o) <= 3).map((v) => v.p), 640);
+  const thumb = useIcons(rendered.map((v) => v.p), 640);
 
-  const apply = (path: string) =>
-    api.setWallpaper(path).then(() => {
+  const apply = (path: string) => {
+    // With "reduce motion" on, skip the animation and just change it. If the animation window can't be
+    // made for any reason, the wallpaper is still changed, just without it.
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const run = reduce ? api.setWallpaper(path) : api.wallpaperReveal(path).catch(() => api.setWallpaper(path));
+    return run.then(() => {
       setCurrent(path);
       setHistory((h) => [path, ...h.filter((x) => x !== path)].slice(0, 12));
       flash("Wallpaper changed");
     }).catch((e) => flash(String(e)));
+  };
 
   const chooseFolder = async () => {
     // The dialog steals focus and the cursor leaves the island: keep it open meanwhile.
@@ -70,7 +75,7 @@ export default function Wallpaper({ flash }: TabProps) {
 
   const onWheel = (e: React.WheelEvent) => {
     const now = performance.now();
-    if (now - wheelLock.current < 220) return;
+    if (now - wheelLock.current < 110) return;
     wheelLock.current = now;
     const dir = e.deltaY > 0 || e.deltaX > 0 ? 1 : -1;
     setSel((s) => (wrap ? (s + dir + n) % n : Math.max(0, Math.min(n - 1, s + dir))));
@@ -89,7 +94,7 @@ export default function Wallpaper({ flash }: TabProps) {
       <div className="wall-strip" onWheel={onWheel} data-scroll>
         {rendered.map(({ p, i, o }) => {
           const kind = o === 0 ? "center" : Math.abs(o) <= 2 ? "side" : "hid";
-          const src = Math.abs(o) <= 3 ? thumb(p) : undefined;
+          const src = thumb(p);
           return (
             <button
               key={p}

@@ -51,6 +51,28 @@ export type Clip = {
   time: number;
   pinned: boolean;
 };
+export type ShelfCategory =
+  | "folder" | "images" | "video" | "audio" | "docs" | "archives" | "code" | "apps" | "fonts" | "other";
+export type ShelfItem = {
+  path: string;
+  name: string;
+  kind: "file" | "folder";
+  category: ShelfCategory;
+  pinned: boolean;
+  addedAt: number;
+  missing: boolean;
+};
+export type ShelfFolder = { path: string; name: string };
+export type ShelfData = { items: ShelfItem[]; folders: ShelfFolder[] };
+export type ShelfEntry = {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+  modified: number;
+  ext: string;
+  category: ShelfCategory;
+};
 export type AppEntry = { name: string; path: string };
 export type IslandWheel = { dir: number; x: number; y: number };
 export type UpdateInfo = { version: string; notes: string | null };
@@ -106,7 +128,6 @@ export const api = {
   setBluetooth: (address: string, connect: boolean) => invoke("bluetooth_set_connected", { address, connect }),
   audioDevices: () => invoke<AudioDevices>("audio_devices"),
   setDefaultAudio: (id: string) => invoke("audio_set_default", { id }),
-  setNight: (enabled: boolean, strength: number) => invoke("night_set", { enabled, strength }),
   audio: () => invoke<Audio | null>("audio_get"),
   audioLevel: () => invoke<number>("audio_level"),
   audioDevice: () => invoke<string | null>("audio_device"),
@@ -130,6 +151,23 @@ export const api = {
   clipRemove: (id: string) => invoke("clipboard_remove", { id }),
   clipClear: () => invoke("clipboard_clear"),
   pasteText: (text: string) => invoke("clipboard_paste_text", { text }),
+  // shelf
+  shelfList: () => invoke<ShelfData>("shelf_list"),
+  shelfAdd: (paths: string[]) => invoke<number>("shelf_add", { paths }),
+  shelfRemove: (paths: string[]) => invoke("shelf_remove", { paths }),
+  shelfPin: (path: string) => invoke<boolean>("shelf_pin", { path }),
+  shelfClear: () => invoke("shelf_clear"),
+  shelfFoldersAdd: (path: string) => invoke("shelf_folders_add", { path }),
+  shelfFoldersRemove: (path: string) => invoke("shelf_folders_remove", { path }),
+  shelfDir: (path: string) => invoke<ShelfEntry[]>("shelf_dir", { path }),
+  shelfOpen: (path: string) => invoke("shelf_open", { path }),
+  shelfReveal: (path: string) => invoke("shelf_reveal", { path }),
+  shelfRename: (path: string, name: string) => invoke<string>("shelf_rename", { path, name }),
+  shelfRecycle: (paths: string[]) => invoke("shelf_recycle", { paths }),
+  shelfCopyFiles: (paths: string[]) => invoke("shelf_copy_files", { paths }),
+  shelfCopyInto: (dir: string, paths: string[]) => invoke<number>("shelf_copy_into", { dir, paths }),
+  shelfDragOut: (paths: string[]) => invoke("shelf_drag_out", { paths }),
+  shelfDropDone: () => invoke("shelf_drop_done"),
   // apps + files
   apps: () => invoke<AppEntry[]>("apps_list"),
   recentFiles: () => invoke<AppEntry[]>("recent_files"),
@@ -138,6 +176,11 @@ export const api = {
   // wallpaper
   wallpaperGet: () => invoke<string | null>("wallpaper_get"),
   setWallpaper: (path: string) => invoke("wallpaper_set", { path }),
+  /** Sets the wallpaper with the circular reveal from the centre of the screen. */
+  wallpaperReveal: (path: string) => invoke("wallpaper_reveal", { path }),
+  wallpaperRevealTarget: () => invoke<string | null>("wallpaper_reveal_target"),
+  wallpaperRevealDone: (apply: boolean) => invoke("wallpaper_reveal_done", { apply }),
+  wallpaperImage: (path: string, size: number) => invoke<string | null>("wallpaper_image", { path, size }),
   listImages: (dir: string) => invoke<string[]>("list_images", { dir }),
   defaultWallpapers: () => invoke<string[]>("default_wallpapers"),
   // power
@@ -157,6 +200,7 @@ export const onBrightness = (cb: (percent: number) => void) => listen<number>("b
 export const onGoto = (cb: (tab: string) => void) => listen<string>("island:goto", (e) => cb(e.payload));
 export const onWheel = (cb: (e: IslandWheel) => void) => listen<IslandWheel>("island:wheel", (e) => cb(e.payload));
 export const onClips = (cb: (c: Clip[]) => void) => listen<Clip[]>("clipboard:changed", (e) => cb(e.payload));
+export const onShelf = (cb: (d: ShelfData) => void) => listen<ShelfData>("shelf:changed", (e) => cb(e.payload));
 export const onUpdate = (cb: (u: UpdateInfo) => void) => listen<UpdateInfo>("update:available", (e) => cb(e.payload));
 export const onUpdateProgress = (cb: (pct: number | null) => void) =>
   listen<number | null>("update:progress", (e) => cb(e.payload));

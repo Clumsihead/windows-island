@@ -1,7 +1,84 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Music2, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { api, Media } from "./api";
 import { mmss } from "./hooks";
+import { isBrowser, siteOf } from "./source";
+
+type Tint = { h: number; s: number; sa: number };
+
+/** The most prominent colour of the artwork: the hue that carries the most saturated, mid-light pixels. */
+function dominantTint(img: HTMLImageElement): Tint | null {
+  const N = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = N;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(img, 0, 0, N, N);
+  let data: Uint8ClampedArray;
+  try {
+    data = ctx.getImageData(0, 0, N, N).data;
+  } catch {
+    return null;
+  }
+  const B = 24; // hue buckets of 15 degrees
+  const w = new Array(B).fill(0);
+  const hw = new Array(B).fill(0);
+  const sw = new Array(B).fill(0);
+  let total = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) continue;
+    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const d = max - min;
+    if (l < 0.1 || l > 0.92 || d === 0) continue; // near-black, near-white and grey pixels carry no colour
+    const s = d / (1 - Math.abs(2 * l - 1));
+    let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+    const weight = s * (1 - Math.abs(2 * l - 1));
+    const k = Math.floor(h / 15) % B;
+    w[k] += weight;
+    hw[k] += h * weight;
+    sw[k] += s * weight;
+    total += weight;
+  }
+  if (total < 8) return { h: 0, s: 0, sa: 0 }; // black-and-white artwork: a neutral glow
+  let best = 0;
+  for (let k = 1; k < B; k++) if (w[k] > w[best]) best = k;
+  const sat = (sw[best] / w[best]) * 100;
+  return {
+    h: Math.round(hw[best] / w[best]),
+    s: Math.round(Math.min(75, Math.max(35, sat))),
+    sa: Math.round(Math.min(100, Math.max(55, sat + 10))),
+  };
+}
+
+let lastTint: { art: string; tint: Tint | null } | null = null;
+
+/** Card colours taken from the artwork. Without artwork the card keeps its default orange. */
+function useArtTint(art: string | null): CSSProperties | undefined {
+  const [tint, setTint] = useState<Tint | null>(lastTint && lastTint.art === art ? lastTint.tint : null);
+  useEffect(() => {
+    if (!art) return setTint(null);
+    if (lastTint && lastTint.art === art) return setTint(lastTint.tint);
+    let alive = true;
+    const img = new Image();
+    img.onload = () => {
+      const t = dominantTint(img);
+      lastTint = { art, tint: t };
+      if (alive) setTint(t);
+    };
+    img.onerror = () => alive && setTint(null);
+    img.src = art;
+    return () => {
+      alive = false;
+    };
+  }, [art]);
+  return tint
+    ? ({ ["--mc-h" as string]: tint.h, ["--mc-s" as string]: `${tint.s}%`, ["--mc-sa" as string]: `${tint.sa}%` } as CSSProperties)
+    : undefined;
+}
 
 /** Playback position, advanced locally between the once-a-second polls. */
 function usePosition(m: Media) {
@@ -20,15 +97,17 @@ function usePosition(m: Media) {
 }
 
 /** The progress line is a wave: half a wavelength per segment, peaks 2.4px off the centre. */
-const WAVE_H = 14;
-const WAVE_HALF = 8;
-const WAVE_AMP = 2.4;
+const WAVE_H = 16;
+const WAVE_HALF = 18; // 36px per full wave
+const WAVE_AMP = 2.8;
+const WAVE_PERIOD = WAVE_HALF * 2;
 
-function wavePath(w: number) {
+/** A wave from x = `from` to x = `w`. It repeats every WAVE_PERIOD, so sliding it by one period looks identical. */
+function wavePath(w: number, from = 0) {
   const mid = WAVE_H / 2;
-  const n = Math.max(1, Math.ceil(w / WAVE_HALF));
-  let d = `M0 ${mid} Q ${WAVE_HALF / 2} ${mid - WAVE_AMP * 2} ${WAVE_HALF} ${mid}`;
-  for (let i = 1; i < n; i++) d += ` T${WAVE_HALF * (i + 1)} ${mid}`;
+  const n = Math.max(1, Math.ceil((w - from) / WAVE_HALF));
+  let d = `M${from} ${mid} Q ${from + WAVE_HALF / 2} ${mid - WAVE_AMP * 2} ${from + WAVE_HALF} ${mid}`;
+  for (let i = 1; i < n; i++) d += ` T${from + WAVE_HALF * (i + 1)} ${mid}`;
   return d;
 }
 
@@ -95,10 +174,12 @@ export function WaveProgress({ media }: { media: Media }) {
       ? seeked.pos + (media.playing ? (performance.now() - seeked.at) / 1000 : 0)
       : livePos;
   const pct = media.duration > 0 ? Math.min(100, Math.max(0, (pos / media.duration) * 100)) : 0;
-  const d = wavePath(trackW);
+  // The played part is a copy of the wave that slides forward inside a clip that ends at the play head.
+  const flowD = wavePath(trackW + WAVE_PERIOD, -WAVE_PERIOD);
+  const clipId = `wpc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   return (
-    <div className={`wp ${canSeek ? "can-seek" : ""} ${drag !== null ? "dragging" : ""}`}>
+    <div className={`wp ${canSeek ? "can-seek" : ""} ${drag !== null ? "dragging" : ""} ${media.playing ? "" : "paused"}`}>
       <span className="wp-t">{mmss(pos)}</span>
       <div
         ref={trackRef}
@@ -144,14 +225,22 @@ export function WaveProgress({ media }: { media: Media }) {
         }}
       >
         <svg className="wp-wave" width={trackW} height={WAVE_H} aria-hidden>
-          <path className="wp-line" d={d} pathLength={trackW || 1} />
-          <path
-            className="wp-fill"
-            d={d}
-            pathLength={trackW || 1}
-            style={{ strokeDasharray: `${(pct / 100) * (trackW || 0)} ${trackW || 1}` }}
-          />
+          <defs>
+            <clipPath id={clipId}>
+              <rect
+                x={0} y={0} height={WAVE_H}
+                style={{ width: (pct / 100) * trackW, transition: drag !== null ? "none" : "width 300ms linear" }}
+              />
+            </clipPath>
+          </defs>
+          <g clipPath={`url(#${clipId})`}>
+            <g className="wp-flow" style={{ ["--p" as string]: `${WAVE_PERIOD}px` } as CSSProperties}>
+              <path className="wp-fill" d={flowD} />
+            </g>
+          </g>
         </svg>
+        {/* the part still to play is a plain straight line that starts at the handle */}
+        <i className="wp-rest" style={{ left: `${pct}%`, transition: drag !== null ? "none" : "left 300ms linear" }} />
         <i className="wp-dot" style={{ left: `${pct}%` }} />
       </div>
       <span className="wp-t">{media.duration > 0 ? mmss(media.duration) : "--:--"}</span>
@@ -180,11 +269,18 @@ function Art({ art }: { art: string | null }) {
 }
 
 function Text({ media }: { media: Media }) {
+  const site = siteOf(media);
+  // browsers: "site · Brave", or "channel · Brave" when the page sets its own artist (YouTube)
+  const sub = site
+    ? `${site} · ${media.app}`
+    : media.artist && isBrowser(media.app)
+    ? `${media.artist} · ${media.app}`
+    : media.artist || media.app || "—";
   return (
     <div className="mc-text">
       <div className="mc-title">{media.available ? media.title || "Unknown track" : "Nothing playing"}</div>
       <div className="mc-sub">
-        {media.available ? media.artist || media.app || "—" : "Play something in any media app"}
+        {media.available ? sub : "Play something in any media app"}
       </div>
     </div>
   );
@@ -194,9 +290,10 @@ function Text({ media }: { media: Media }) {
 export default function MediaCard({
   media, art, device, layout,
 }: { media: Media; art: string | null; device?: string | null; layout: "wide" | "peek" }) {
+  const tint = useArtTint(art);
   if (layout === "peek") {
     return (
-      <div className="mcard peek">
+      <div className="mcard peek" style={tint}>
         <div className="mc-row">
           <Art art={art} />
           <Text media={media} />
@@ -207,7 +304,7 @@ export default function MediaCard({
     );
   }
   return (
-    <div className="mcard wide">
+    <div className="mcard wide" style={tint}>
       {device && <div className="mc-device">{device}</div>}
       <div className="mc-row">
         <Art art={art} />

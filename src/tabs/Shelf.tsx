@@ -1,0 +1,774 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Folder,
+  Grid2x2,
+  Pin,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { api, onShelf, ShelfData, ShelfEntry, ShelfFolder } from "../api";
+import { bytes, useIcons } from "../hooks";
+import { CATEGORY_LABEL, CHIPS, type Category } from "../shelf";
+import {
+  backLabel,
+  currentView,
+  parentView,
+  popView,
+  pushView,
+  type NavView as View,
+} from "../shelfNav";
+import type { TabProps } from "../App";
+
+type Row = {
+  path: string;
+  name: string;
+  isDir: boolean;
+  size: number;
+  category: Category | "folder";
+  missing: boolean;
+  pinned: boolean;
+};
+type Filter = "all" | Category;
+
+const sep = (base: string) => (base.endsWith("\\") || base.endsWith("/") ? base : base + "\\");
+
+/** True when `path` is `base` itself or somewhere inside it. */
+const sameOrInside = (path: string, base: string) => {
+  const p = path.toLowerCase();
+  const b = base.toLowerCase();
+  return p === b || p.startsWith(sep(b).toLowerCase());
+};
+
+const rootFor = (folders: ShelfFolder[], path: string) => folders.find((f) => sameOrInside(path, f.path));
+
+export default function ShelfTab({ flash }: TabProps) {
+  const [data, setData] = useState<ShelfData>({ items: [], folders: [] });
+  // Every folder jump (grid, tree, crumbs, ON THIS PC, Shelf) is a step in this history.
+  const [nav, setNav] = useState<View[]>([{ kind: "shelf" }]);
+  const view = currentView(nav);
+  const backTo = backLabel(nav);
+  const [listing, setListing] = useState<ShelfEntry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [sel, setSel] = useState<string[]>([]);
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const gridRef = useRef<HTMLDivElement>(null);
+  const pointer = useRef<{ x: number; y: number; paths: string[]; fired: boolean } | null>(null);
+  // The inline rename input can fire Enter and then blur; the ref makes the second one a no-op.
+  const renamingRef = useRef<string | null>(null);
+  // Sidebar tree: which folders are unfolded, and their subfolders (listed lazily, then cached).
+  const [treeOpen, setTreeOpen] = useState<string[]>([]);
+  const [treeKids, setTreeKids] = useState<Record<string, { name: string; path: string }[]>>({});
+  const treeCache = useRef<Record<string, { name: string; path: string }[]>>({});
+  const treeRef = useRef<HTMLDivElement>(null);
+  // Folder to scroll into view in the sidebar, set only when the open folder changes.
+  const pendingScroll = useRef<string | null>(null);
+  const treePending = useRef<Set<string>>(new Set());
+  /** The only way the view changes: one entry per jump, duplicates ignored. */
+  const openView = (next: View) => setNav((history) => pushView(history, next));
+
+  const goBack = () => setNav((history) => popView(history));
+
+  const refresh = useCallback(() => {
+    api.shelfList().then(setData).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const off = onShelf(setData);
+    return () => {
+      off.then((f) => f());
+    };
+  }, [refresh]);
+
+  const loadDir = useCallback((path: string) => {
+    setLoading(true);
+    api
+      .shelfDir(path)
+      .then(setListing)
+      .catch(() => setListing([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const loadKids = useCallback((path: string) => {
+    const key = path.toLowerCase();
+    if (treeCache.current[key] || treePending.current.has(key)) return;
+    treePending.current.add(key);
+    api
+      .shelfDir(path)
+      .then((entries) => {
+        const dirs = entries.filter((e) => e.isDir).map((e) => ({ name: e.name, path: e.path }));
+        treeCache.current[key] = dirs;
+        setTreeKids((p) => ({ ...p, [key]: dirs }));
+      })
+      .catch(() => {})
+      .finally(() => treePending.current.delete(key));
+  }, []);
+
+  const toggleNode = (path: string) => {
+    const key = path.toLowerCase();
+    setTreeOpen((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+    loadKids(path);
+  };
+
+  useEffect(() => {
+    if (view.kind === "folder") loadDir(view.path);
+    else {
+      setListing([]);
+      setLoading(false);
+    }
+    setSel([]);
+    setAnchor(null);
+    renamingRef.current = null;
+    setRenaming(null);
+  }, [view, loadDir]);
+
+  const rows = useMemo<Row[]>(() => {
+    if (view.kind === "shelf") {
+      return data.items.map((i) => ({
+        path: i.path,
+        name: i.name,
+        isDir: i.kind === "folder",
+        size: 0,
+        category: i.category,
+        missing: i.missing,
+        pinned: i.pinned,
+      }));
+    }
+    const onShelfPaths = new Set(data.items.map((i) => i.path.toLowerCase()));
+    return listing.map((e) => ({
+      path: e.path,
+      name: e.name,
+      isDir: e.isDir,
+      size: e.size,
+      category: e.isDir ? "folder" : e.category,
+      missing: false,
+      pinned: onShelfPaths.has(e.path.toLowerCase()),
+    }));
+  }, [view, data, listing]);
+
+  const needle = q.trim().toLowerCase();
+  const shown = useMemo(
+    () =>
+      rows.filter((r) => {
+        if (needle && !r.name.toLowerCase().includes(needle)) return false;
+        if (filter !== "all" && !r.isDir && r.category !== filter) return false;
+        return true;
+      }),
+    [rows, needle, filter]
+  );
+
+  const icon = useIcons(
+    shown.map((r) => r.path),
+    96
+  );
+  const hasOther = rows.some((r) => !r.isDir && r.category === "other");
+  const chips = hasOther ? [...CHIPS, { id: "other" as const, label: "Other" }] : CHIPS;
+
+  const activeRow = shown.find((r) => sel.length === 1 && r.path === sel[0]);
+
+  const pick = (row: Row, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
+    if (e.shiftKey && anchor) {
+      const a = shown.findIndex((r) => r.path === anchor);
+      const b = shown.findIndex((r) => r.path === row.path);
+      if (a >= 0 && b >= 0) {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        setSel(shown.slice(lo, hi + 1).map((r) => r.path));
+        return;
+      }
+    }
+    if (e.ctrlKey || e.metaKey) {
+      setSel((p) => (p.includes(row.path) ? p.filter((x) => x !== row.path) : [...p, row.path]));
+      setAnchor(row.path);
+      return;
+    }
+    setSel([row.path]);
+    setAnchor(row.path);
+  };
+
+  const openRow = (row: Row) => {
+    if (row.isDir) {
+      openView({ kind: "folder", path: row.path });
+      return;
+    }
+    api.shelfOpen(row.path).catch((e) => flash(String(e)));
+  };
+
+  const targetPaths = shown.filter((r) => sel.includes(r.path)).map((r) => r.path);
+
+  const copy = () => {
+    if (!targetPaths.length) return;
+    api
+      .shelfCopyFiles(targetPaths)
+      .then(() => flash(`Copied ${targetPaths.length} item${targetPaths.length === 1 ? "" : "s"}`))
+      .catch((e) => flash(String(e)));
+  };
+
+  const pin = () => {
+    const path = targetPaths[0];
+    if (!path) return;
+    const onShelf = data.items.some((i) => i.path.toLowerCase() === path.toLowerCase());
+    if (!onShelf) {
+      api
+        .shelfAdd([path])
+        .then(() => flash("Added to the shelf"))
+        .catch((e) => flash(String(e)));
+      return;
+    }
+    api
+      .shelfPin(path)
+      .then((pinned) => {
+        refresh();
+        flash(pinned ? "Pinned" : "Unpinned");
+      })
+      .catch((e) => flash(String(e)));
+  };
+
+  const remove = () => {
+    if (!targetPaths.length) return;
+    if (view.kind === "shelf") {
+      api
+        .shelfRemove(targetPaths)
+        .then(() => {
+          setSel([]);
+          flash("Removed from the shelf");
+        })
+        .catch((e) => flash(String(e)));
+      return;
+    }
+    const dir = view.path;
+    api
+      .shelfRecycle(targetPaths)
+      .then(() => {
+        setSel([]);
+        loadDir(dir);
+        flash(`Moved ${targetPaths.length} item${targetPaths.length === 1 ? "" : "s"} to the Recycle Bin`);
+      })
+      .catch((e) => flash(String(e)));
+  };
+
+  const startRename = (row?: Row) => {
+    const r = row ?? activeRow;
+    if (!r) return;
+    setSel([r.path]);
+    renamingRef.current = r.path;
+    setRenaming(r.path);
+    setDraft(r.name);
+  };
+
+  const cancelRename = () => {
+    renamingRef.current = null;
+    setRenaming(null);
+  };
+
+  const commitRename = () => {
+    const path = renamingRef.current;
+    const name = draft.trim();
+    renamingRef.current = null;
+    setRenaming(null);
+    if (!path || !name) return;
+    api
+      .shelfRename(path, name)
+      .then((next) => {
+        setSel([next]);
+        refresh();
+        if (view.kind === "folder") loadDir(view.path);
+      })
+      .catch((e) => flash(String(e)));
+  };
+
+  const goUp = () => {
+    if (view.kind !== "folder") return;
+    openView(parentView(view.path, rootFor(data.folders, view.path)?.path ?? null));
+  };
+
+  const breadcrumbs = useMemo(() => {
+    if (view.kind !== "folder") return [] as { name: string; path: string }[];
+    const root = rootFor(data.folders, view.path);
+    if (!root) {
+      const name = view.path.split(/[\\/]/).filter(Boolean).pop() ?? view.path;
+      return [{ name, path: view.path }];
+    }
+    const rest = view.path.slice(root.path.length).split(/[\\/]/).filter(Boolean);
+    const out = [{ name: root.name, path: root.path }];
+    let acc = root.path;
+    for (const part of rest) {
+      acc = sep(acc) + part;
+      out.push({ name: part, path: acc });
+    }
+    return out;
+  }, [view, data.folders]);
+
+  const title = breadcrumbs[breadcrumbs.length - 1]?.name ?? "Shelf";
+
+  // The tree always starts at the shelf root (the folder added to ON THIS PC), never at the folder
+  // you happen to be in. A folder opened straight off the shelf is its own root.
+  const treeRoot = useMemo(() => {
+    if (view.kind !== "folder") return null;
+    const root = rootFor(data.folders, view.path);
+    if (root) return { name: root.name, path: root.path };
+    const name = view.path.split(/[\\/]/).filter(Boolean).pop() ?? view.path;
+    return { name, path: view.path };
+  }, [view, data.folders]);
+
+  // The open folder's listing is already in hand, so its node starts expanded without a round trip.
+  useEffect(() => {
+    if (view.kind !== "folder") return;
+    const key = view.path.toLowerCase();
+    const dirs = listing.filter((e) => e.isDir).map((e) => ({ name: e.name, path: e.path }));
+    treeCache.current[key] = dirs;
+    setTreeKids((p) => ({ ...p, [key]: dirs }));
+  }, [view, listing]);
+
+  // Unfold the whole branch from the root down to the open folder, inside the one shared tree, so
+  // the folder you entered shows up open in place instead of only the root's children.
+  useEffect(() => {
+    if (view.kind !== "folder" || !treeRoot) return;
+    const chain = [treeRoot.path];
+    if (view.path.length > treeRoot.path.length) {
+      let acc = treeRoot.path;
+      for (const part of view.path.slice(treeRoot.path.length).split(/[\\/]/).filter(Boolean)) {
+        acc = sep(acc) + part;
+        chain.push(acc);
+      }
+    }
+    setTreeOpen((prev) => {
+      const next = [...prev];
+      let changed = false;
+      for (const c of chain) {
+        const k = c.toLowerCase();
+        if (!next.includes(k)) {
+          next.push(k);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    // Every ancestor has to hold its subfolder list before the open branch can be drawn.
+    for (const c of chain.slice(0, -1)) loadKids(c);
+  }, [view, treeRoot, loadKids]);
+
+  // Only a change of the open folder asks the sidebar to scroll; a caret toggle never does.
+  useEffect(() => {
+    if (view.kind === "folder") pendingScroll.current = view.path.toLowerCase();
+  }, [view]);
+
+  // Keep the open folder visible instead of leaving the tree scrolled to the root.
+  useEffect(() => {
+    const target = pendingScroll.current;
+    if (!target) return;
+    const rows = treeRef.current?.querySelectorAll<HTMLElement>(".tree-row");
+    const row = rows ? Array.from(rows).find((r) => r.dataset.treeKey === target) : undefined;
+    // The branch may still be loading; this effect runs again when its rows arrive.
+    if (!row) return;
+    pendingScroll.current = null;
+    row.scrollIntoView({ block: "nearest" });
+  }, [view, treeOpen, treeKids]);
+
+  const renderNode = (node: { name: string; path: string }, depth: number): React.ReactElement | null => {
+    if (depth > 16) return null;
+    const key = node.path.toLowerCase();
+    const open = treeOpen.includes(key);
+    const kids = treeKids[key];
+    const active = view.kind === "folder" && view.path.toLowerCase() === key;
+    const pad = 4 + depth * 13;
+    return (
+      <div key={key}>
+        <div className={`tree-row ${active ? "on" : ""}`} style={{ paddingLeft: pad }} data-tree-key={key}>
+          <button
+            className="tree-caret"
+            onClick={() => toggleNode(node.path)}
+            aria-label={open ? `Collapse ${node.name}` : `Expand ${node.name}`}
+          >
+            {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </button>
+          <button
+            className="tree-name"
+            onClick={() => openView({ kind: "folder", path: node.path })}
+            title={node.path}
+          >
+            <Folder size={15} />
+            <span>{node.name}</span>
+          </button>
+        </div>
+        {open &&
+          (kids === undefined ? (
+            <div className="tree-hint" style={{ paddingLeft: pad + 26 }}>
+              …
+            </div>
+          ) : kids.length === 0 ? (
+            <div className="tree-hint" style={{ paddingLeft: pad + 26 }}>
+              No subfolders
+            </div>
+          ) : (
+            kids.map((k) => renderNode(k, depth + 1))
+          ))}
+      </div>
+    );
+  };
+
+  const columns = () => {
+    const tiles = gridRef.current ? (Array.from(gridRef.current.children) as HTMLElement[]) : [];
+    if (tiles.length < 2) return 1;
+    const top = tiles[0].offsetTop;
+    const i = tiles.findIndex((t) => t.offsetTop !== top);
+    return i === -1 ? tiles.length : i;
+  };
+
+  const move = (delta: number) => {
+    if (!shown.length) return;
+    const cur = sel.length ? shown.findIndex((r) => r.path === sel[sel.length - 1]) : -1;
+    const next = Math.max(0, Math.min(shown.length - 1, cur + delta));
+    setSel([shown[next].path]);
+    setAnchor(shown[next].path);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (renaming) return;
+    if (e.key === "F2") {
+      e.preventDefault();
+      startRename();
+    } else if (e.key === "Delete") {
+      e.preventDefault();
+      remove();
+    } else if (e.key === "Backspace") {
+      if (view.kind === "folder") {
+        e.preventDefault();
+        if (backTo) goBack();
+        else goUp();
+      }
+    } else if (e.altKey && e.key === "ArrowLeft") {
+      e.preventDefault();
+      goBack();
+    } else if (e.altKey && e.key === "ArrowUp") {
+      e.preventDefault();
+      goUp();
+    } else if (e.key === "Enter") {
+      const r = activeRow ?? shown[0];
+      if (r) {
+        e.preventDefault();
+        openRow(r);
+      }
+    } else if (e.ctrlKey && e.key.toLowerCase() === "c" && !window.getSelection()?.toString()) {
+      e.preventDefault();
+      copy();
+    } else if (e.ctrlKey && e.key.toLowerCase() === "p") {
+      e.preventDefault();
+      pin();
+    } else if (e.ctrlKey && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      setSel(shown.map((r) => r.path));
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      move(1);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      move(-1);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      move(columns());
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      move(-columns());
+    }
+  };
+
+  // Native drag-out: a short pointer move starts a real Windows drag of the selected items.
+  const onTilePointerDown = (row: Row, e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    pointer.current = {
+      x: e.clientX,
+      y: e.clientY,
+      paths: sel.includes(row.path) ? sel : [row.path],
+      fired: false,
+    };
+  };
+  const onTilePointerMove = (e: React.PointerEvent) => {
+    const p = pointer.current;
+    if (!p || p.fired) return;
+    if (!(e.buttons & 1)) {
+      pointer.current = null; // button already released: not a drag
+      return;
+    }
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 8) return;
+    p.fired = true;
+    api.shelfDragOut(p.paths).catch((err) => flash(String(err)));
+  };
+
+  // Dropping files on an open folder copies them in (any type, name clashes get a suffix).
+  useEffect(() => {
+    if (view.kind !== "folder") return;
+    const dir = view.path;
+    const off = getCurrentWebview().onDragDropEvent((event) => {
+      const p = event.payload;
+      if (p.type !== "drop") return;
+      const paths = p.paths ?? [];
+      if (!paths.length) return;
+      api
+        .shelfCopyInto(dir, paths)
+        .then((n) => {
+          flash(`Copied ${n} item${n === 1 ? "" : "s"} here`);
+          loadDir(dir);
+        })
+        .catch((e) => flash(String(e)));
+    });
+    return () => {
+      off.then((f) => f());
+    };
+  }, [view, loadDir, flash]);
+
+  const addFolder = async () => {
+    try {
+      const picked = await open({ directory: true, multiple: false, title: "Add a folder to the shelf" });
+      if (typeof picked !== "string") return;
+      await api.shelfFoldersAdd(picked);
+    } catch (e) {
+      flash(String(e));
+    }
+  };
+
+  const dropFolder = (path: string) => {
+    api
+      .shelfFoldersRemove(path)
+      .then(() => {
+        if (view.kind === "folder" && sameOrInside(view.path, path)) setNav([{ kind: "shelf" }]);
+      })
+      .catch((e) => flash(String(e)));
+  };
+
+  return (
+    <div className="shelf" onKeyDown={onKeyDown}>
+      <div className="searchbar">
+        <Search size={20} />
+        <input
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={view.kind === "folder" ? `Search ${title}` : "Search the shelf"}
+        />
+        <div className="filters shelf-filters">
+          {chips.map((c) => (
+            <button key={c.id} className={filter === c.id ? "on" : ""} onClick={() => setFilter(c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="shelf-body">
+        <aside className="shelf-side">
+          <div className="shelf-sec">ON THE SHELF</div>
+          <button
+            className={`shelf-nav ${view.kind === "shelf" ? "on" : ""}`}
+            onClick={() => openView({ kind: "shelf" })}
+          >
+            <Grid2x2 size={18} />
+            <span>Shelf</span>
+            {data.items.length > 0 && <small>{data.items.length}</small>}
+          </button>
+
+          <div className="shelf-sec">ON THIS PC</div>
+          {data.folders.map((f) => (
+            <button
+              key={f.path}
+              className={`shelf-nav ${view.kind === "folder" && view.path.toLowerCase() === f.path.toLowerCase() ? "on" : ""}`}
+              onClick={() => openView({ kind: "folder", path: f.path })}
+              title={f.path}
+            >
+              <Folder size={18} />
+              <span>{f.name}</span>
+              <i
+                className="shelf-x"
+                role="button"
+                aria-label={`Remove ${f.name}`}
+                title="Remove from the sidebar"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dropFolder(f.path);
+                }}
+              >
+                <X size={14} />
+              </i>
+            </button>
+          ))}
+          <button className="shelf-add" onClick={addFolder}>
+            <Plus size={16} /> Add folder
+          </button>
+
+          {treeRoot && (
+            <>
+              <div className="shelf-sec">FOLDERS</div>
+              <div className="shelf-tree" ref={treeRef}>
+                {renderNode(treeRoot, 0)}
+              </div>
+            </>
+          )}
+        </aside>
+
+        <section className="shelf-main">
+          <div className="shelf-crumbs">
+            {view.kind !== "shelf" && (
+              <>
+                <button
+                  className="shelf-back"
+                  onClick={goBack}
+                  disabled={!backTo}
+                  aria-label="Back"
+                  title={backTo ? `Back to ${backTo}` : "Nothing to go back to"}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button className="shelf-back" onClick={goUp} aria-label="Up" title="Up one level">
+                  <ArrowUp size={17} />
+                </button>
+              </>
+            )}
+            <button onClick={() => openView({ kind: "shelf" })} className={view.kind === "shelf" ? "cur" : ""}>
+              Shelf
+            </button>
+            {breadcrumbs.map((c, i) => (
+              <span key={c.path} className="crumb">
+                <span className="sep">›</span>
+                <button
+                  className={i === breadcrumbs.length - 1 ? "cur" : ""}
+                  onClick={() => openView({ kind: "folder", path: c.path })}
+                  title={c.path}
+                >
+                  {c.name}
+                </button>
+              </span>
+            ))}
+            {view.kind === "folder" && (
+              <button
+                className="shelf-explorer"
+                onClick={() => api.shelfReveal(view.path).catch((e) => flash(String(e)))}
+              >
+                <Folder size={16} /> Open in Explorer
+              </button>
+            )}
+          </div>
+
+          <div
+            className="shelf-grid"
+            ref={gridRef}
+            data-scroll
+            onPointerUp={() => (pointer.current = null)}
+            onPointerCancel={() => (pointer.current = null)}
+          >
+            {shown.map((r) => {
+              const img = icon(r.path);
+              const isSel = sel.includes(r.path);
+              return (
+                <div
+                  key={r.path}
+                  className={`tile ${isSel ? "sel" : ""} ${r.missing ? "missing" : ""}`}
+                  onPointerDown={(e) => onTilePointerDown(r, e)}
+                  onPointerMove={onTilePointerMove}
+                  onClick={(e) => pick(r, e)}
+                  onDoubleClick={() => openRow(r)}
+                  draggable={false}
+                  title={r.path}
+                >
+                  <span className="tile-ico">
+                    {r.missing ? (
+                      <AlertTriangle size={40} className="tile-miss" />
+                    ) : img ? (
+                      <img src={img} alt="" draggable={false} />
+                    ) : r.isDir ? (
+                      <Folder size={64} className="tile-folder" strokeWidth={1.2} />
+                    ) : (
+                      <span className="letter">{r.name.slice(0, 1).toUpperCase()}</span>
+                    )}
+                  </span>
+                  {renaming === r.path ? (
+                    <input
+                      className="tile-rename"
+                      autoFocus
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      onClick={(e) => e.stopPropagation()}
+                      onBlur={commitRename}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          commitRename();
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          cancelRename();
+                        }
+                        e.stopPropagation();
+                      }}
+                    />
+                  ) : (
+                    <span className="tile-name">{r.name}</span>
+                  )}
+                  {renaming !== r.path && (
+                    <span className="tile-meta">
+                      {r.missing
+                        ? "missing"
+                        : r.isDir
+                        ? "Folder"
+                        : `${CATEGORY_LABEL[r.category as Category] ?? "File"}${r.size ? ` · ${bytes(r.size)}` : ""}`}
+                    </span>
+                  )}
+                  {r.pinned && <Pin size={13} className="tile-pin" fill="currentColor" />}
+                </div>
+              );
+            })}
+            {!loading && shown.length === 0 && (
+              <div className="shelf-empty">
+                {needle || filter !== "all" ? (
+                  <p>Nothing matches{needle ? ` “${q.trim()}”` : ""}.</p>
+                ) : view.kind === "shelf" ? (
+                  <>
+                    <p>Your shelf is empty.</p>
+                    <span>Drag files to the top of the screen, or add a folder from this PC.</span>
+                  </>
+                ) : (
+                  <p>This folder is empty.</p>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <div className="keys">
+        <span>
+          <kbd>↵</kbd> Open
+        </span>
+        <span>
+          <kbd>Ctrl C</kbd> Copy
+        </span>
+        <span>
+          <kbd>F2</kbd> Rename
+        </span>
+        {view.kind === "shelf" && (
+          <span>
+            <kbd>Ctrl P</kbd> Pin
+          </span>
+        )}
+        <span>
+          <kbd>Del</kbd> {view.kind === "shelf" ? "Remove" : "Recycle Bin"}
+        </span>
+        <span className="keys-r">
+          {view.kind === "folder"
+            ? "Drop files here to copy them in · Backspace Back · Alt + ← Previous folder"
+            : "Drag out to any app · Ctrl/Shift pick several"}
+        </span>
+      </div>
+    </div>
+  );
+}
