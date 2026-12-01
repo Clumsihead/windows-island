@@ -6,6 +6,7 @@
 export const RELEASE_NOTES: { version: string; items: string[] } = {
   version: "0.5.3",
   items: [
+    "Make the weather card survive a rate-limited location lookup",
     "Show a What's new panel once per version",
     "Polish drag and drop, add a startup switch, drop night light",
     "Add the Shelf, appearance settings, wallpaper reveal and updater",
