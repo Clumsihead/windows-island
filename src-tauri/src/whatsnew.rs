@@ -1,11 +1,12 @@
 //! The "What's new" panel that drops out of the island after an update.
 //!
-//! It shows once per version: the version it last showed for is written straight away, so the panel
-//! comes up on the first launch after an update and never again for that same version, whether it
-//! was dismissed or the app was closed with it open. The notes themselves live in
-//! `src/changelog.ts`, next to the code that renders them.
+//! It shows once per version. The version is recorded when the panel has been shown (or when it was
+//! deliberately withheld), so the panel comes up on the first launch after an update and never again
+//! for that same version, whether it was dismissed or the app was closed with it open. A launch that
+//! dies before the panel is up leaves nothing recorded and tries again next time. The notes
+//! themselves live in `src/changelog.ts`, next to the code that renders them.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, PhysicalPosition};
@@ -22,9 +23,25 @@ const GAP: f64 = 46.0;
 /// The island itself is still settling at launch; the panel is a follow-up.
 const DELAY: Duration = Duration::from_millis(1400);
 
-/// The version that ran last time. Written on every start, read before writing.
+/// The version the panel has been settled for. Read before writing.
 fn seen_file(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_data_dir().ok().map(|d| d.join("last-version"))
+}
+
+/// Whether the app has been run here before. Written by the launch-at-login setup on a real first
+/// run, so it tells an upgrade apart from an install when no version has been recorded yet.
+fn first_run_done(app: &AppHandle) -> bool {
+    app.path()
+        .app_data_dir()
+        .map(|d| d.join("first-run-done").exists())
+        .unwrap_or(false)
+}
+
+fn record(path: &Path, version: &str) {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(path, version);
 }
 
 /// Raises the panel when a *different* version ran before, and remembers this one either way. Runs
@@ -36,32 +53,42 @@ pub fn maybe_show(app: &AppHandle) {
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
-    // Recorded before the panel is shown, on every start, so each version can raise it at most once.
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(&path, &version);
 
-    if !should_show(last.as_deref(), &version) {
+    // 0.5.3 was the first version to write anything here, so everyone updating into it had no file
+    // and was taken for a new install: the panel stayed away from exactly the people it is for. An
+    // app that has run before but recorded nothing is an upgrade from before the marker.
+    let upgraded = last.is_none() && first_run_done(app);
+
+    if !should_show(last.as_deref(), &version, upgraded) {
+        // Nothing to show, so settle this version now rather than on the next launch.
+        record(&path, &version);
         return;
     }
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(DELAY);
-        show(&app);
+        // Only a panel that really went up counts: if the window was missing or the app quit first,
+        // nothing is recorded and the next launch tries again instead of losing these notes.
+        if show(&app) {
+            record(&path, &version);
+        }
     });
 }
 
-/// The whole rule, kept separate so it can be tested: only a version *change* raises the panel.
-/// Nothing recorded means this is an install, not an update; the same version again means it has
-/// already been shown for that version.
-fn should_show(last: Option<&str>, current: &str) -> bool {
-    matches!(last, Some(previous) if previous != current)
+/// The whole rule, kept separate so it can be tested: a version *change* raises the panel, and so
+/// does an upgrade from before anything was recorded. Nothing recorded and never run here means
+/// this is a fresh install, which is left alone; the same version again has already had its chance.
+fn should_show(last: Option<&str>, current: &str, upgraded: bool) -> bool {
+    match last {
+        Some(previous) => previous != current,
+        None => upgraded,
+    }
 }
 
 /// Puts the panel under the notch on the monitor the island is on, then brings it up.
-fn show(app: &AppHandle) {
-    let Some(win) = app.get_webview_window(LABEL) else { return };
+/// Returns whether it is on screen.
+fn show(app: &AppHandle) -> bool {
+    let Some(win) = app.get_webview_window(LABEL) else { return false };
     let monitor = win
         .current_monitor()
         .ok()
@@ -77,7 +104,7 @@ fn show(app: &AppHandle) {
         let y = monitor.position().y + (GAP * scale).round() as i32;
         let _ = win.set_position(PhysicalPosition::new(x, y));
     }
-    let _ = win.show();
+    let shown = win.show().is_ok();
     // The island is top-most too: sit above it without taking focus from what the user is doing.
     if let Ok(h) = win.hwnd() {
         unsafe {
@@ -92,6 +119,7 @@ fn show(app: &AppHandle) {
             );
         }
     }
+    shown
 }
 
 /// The panel's "Got it": hide it. The version is already recorded, so it stays gone.
@@ -108,27 +136,34 @@ mod tests {
 
     #[test]
     fn a_fresh_install_does_not_raise_the_panel() {
-        assert!(!should_show(None, "0.6.0"));
+        assert!(!should_show(None, "0.6.0", false));
+    }
+
+    #[test]
+    fn an_upgrade_from_before_the_marker_raises_it() {
+        // The app has run here before, but no version was ever recorded: 0.5.3 was the first version
+        // to write one, so everyone updating into it looked like a new install and saw nothing.
+        assert!(should_show(None, "0.5.3", true));
     }
 
     #[test]
     fn the_same_version_never_raises_it_again() {
-        // However many starts happen on the same version.
+        // However many starts happen on the same version, marker or not.
         for _ in 0..3 {
-            assert!(!should_show(Some("0.6.0"), "0.6.0"));
+            assert!(!should_show(Some("0.6.0"), "0.6.0", true));
         }
     }
 
     #[test]
     fn a_new_version_raises_it_exactly_once() {
         // First start on the new version: the previous one is what was recorded.
-        assert!(should_show(Some("0.5.1"), "0.6.0"));
+        assert!(should_show(Some("0.5.1"), "0.6.0", true));
         // The next start records the new version, so it stays away.
-        assert!(!should_show(Some("0.6.0"), "0.6.0"));
+        assert!(!should_show(Some("0.6.0"), "0.6.0", true));
     }
 
     #[test]
     fn going_back_a_version_also_counts_as_a_change() {
-        assert!(should_show(Some("0.6.0"), "0.5.1"));
+        assert!(should_show(Some("0.6.0"), "0.5.1", true));
     }
 }

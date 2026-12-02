@@ -173,6 +173,10 @@ fn main() {
             shelf::load(&handle);
             tray::build(&handle)?;
 
+            // Before the launch-at-login marker is written: the panel tells a real first run (no
+            // marker, nothing recorded) apart from an upgrade by that file's absence.
+            whatsnew::maybe_show(&handle);
+
             #[cfg(not(debug_assertions))]
             enable_autostart_on_first_run(app);
 
@@ -191,7 +195,6 @@ fn main() {
             foreground::start(handle.clone());
             updater::start(handle.clone());
             hw::start_brightness_watcher(handle.clone());
-            whatsnew::maybe_show(&handle);
             Ok(())
         })
         .on_window_event(|window, event| {

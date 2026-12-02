@@ -84,7 +84,7 @@ Everything stays on your PC, in `%APPDATA%\in.clumsihead.windowsisland`:
 - `settings.json` — size, visibility, full-screen mode, auto-update
 - `shelf.json` — the shelf
 - `first-run-done` — set once, so the launch-at-login default is only applied on the very first run
-- `last-version` — the version that ran last; a different one raises the "What's new" panel once
+- `last-version` — the version the "What's new" panel has been settled for; a different one raises it once
 - `last-update-check.txt`, `shelf-drag.log` — diagnostics, safe to delete
 
 Appearance and a few view preferences are kept in the webview's local storage instead.
@@ -140,8 +140,11 @@ by hand instead falls back to the hand-written entries in `src/changelog.ts`, ke
 a version with neither still opens the panel, just without a list.
 
 The panel is tied to version changes, not to starts: `last-version` in the app-data folder records
-the version that last ran, and a *different* one raises the panel once. A fresh install (nothing
-recorded) never shows it, and it can never appear twice for the same version.
+the version whose notes have been settled, and a *different* one raises the panel once. The version
+is recorded only once the panel has actually been on screen, so a launch that is cut short leaves it
+unrecorded and the next start tries again. An app that has run here before but recorded no version
+(it updated from a release older than the marker) counts as an upgrade, not a first install. A real
+first install never sees it, and it can never appear twice for the same version.
 
 ## How it works
 
