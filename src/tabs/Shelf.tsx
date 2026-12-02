@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { api, onShelf, ShelfData, ShelfEntry, ShelfFolder } from "../api";
+import { api, onGoto, onShelf, ShelfData, ShelfEntry, ShelfFolder } from "../api";
 import { bytes, useIcons } from "../hooks";
 import { useActivePill } from "../ui";
 import { CATEGORY_LABEL, CHIPS, type Category } from "../shelf";
@@ -101,6 +101,17 @@ export default function ShelfTab({ flash }: TabProps) {
       off.then((f) => f());
     };
   }, [refresh]);
+
+  // A drop opens the island on this tab to confirm what was added; the new items are at the shelf
+  // root, so the view comes back there even if a folder was open the last time round.
+  useEffect(() => {
+    const off = onGoto((t) => {
+      if (t === "Shelf") setNav([{ kind: "shelf" }]);
+    });
+    return () => {
+      off.then((f) => f());
+    };
+  }, []);
 
   const loadDir = useCallback((path: string) => {
     setLoading(true);

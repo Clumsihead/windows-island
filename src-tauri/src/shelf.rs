@@ -798,6 +798,9 @@ pub fn shelf_drag_out(app: AppHandle, paths: Vec<String>) -> Result<(), String> 
 #[tauri::command]
 pub fn shelf_drop_done(app: AppHandle) {
     hide_card(&app);
+    // Open the island onto the Shelf tab, so the items that just went on the shelf are right there
+    // to confirm (or open) instead of the user having to summon the island themselves.
+    crate::island::open_tab(&app, "Shelf");
 }
 
 /// Where the card sits while no drag is in progress. The window is created visible but parked off
