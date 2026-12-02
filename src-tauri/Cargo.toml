@@ -57,6 +57,7 @@ features = [
   "Devices_Enumeration", 
   "Storage", 
   "Storage_FileProperties",
+  "Storage_Search",
 ]
 
 [profile.release]

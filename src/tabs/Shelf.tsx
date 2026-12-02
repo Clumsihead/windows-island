@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Folder,
   Grid2x2,
   Pin,
   Plus,
@@ -16,9 +15,10 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, onGoto, onShelf, ShelfData, ShelfEntry, ShelfFolder } from "../api";
 import { bytes, useIcons } from "../hooks";
-import { useActivePill } from "../ui";
+import { FolderIcon, useActivePill } from "../ui";
 import { CATEGORY_LABEL, CHIPS, type Category } from "../shelf";
 import {
+  chainFrom,
   backLabel,
   currentView,
   parentView,
@@ -79,6 +79,12 @@ export default function ShelfTab({ flash }: TabProps) {
   const renamingRef = useRef<string | null>(null);
   // Sidebar tree: which folders are unfolded, and their subfolders (listed lazily, then cached).
   const [treeOpen, setTreeOpen] = useState<string[]>([]);
+  // A folder opened straight off the shelf (not inside an added folder) stays the top of the tree
+  // for as long as you browse inside it, so its tree does not vanish when you enter a subfolder.
+  // Folders whose subtree is playing its slide-up/fade-out; they leave `treeOpen` once it ends.
+  const [treeClosing, setTreeClosing] = useState<string[]>([]);
+  const closingRef = useRef<Set<string>>(new Set());
+  const [looseRoot, setLooseRoot] = useState<string | null>(null);
   const [treeKids, setTreeKids] = useState<Record<string, { name: string; path: string }[]>>({});
   const treeCache = useRef<Record<string, { name: string; path: string }[]>>({});
   const treeRef = useRef<HTMLDivElement>(null);
@@ -122,9 +128,9 @@ export default function ShelfTab({ flash }: TabProps) {
       .finally(() => setLoading(false));
   }, []);
 
-  const loadKids = useCallback((path: string) => {
+  const loadKids = useCallback((path: string, force = false) => {
     const key = path.toLowerCase();
-    if (treeCache.current[key] || treePending.current.has(key)) return;
+    if ((!force && treeCache.current[key]) || treePending.current.has(key)) return;
     treePending.current.add(key);
     api
       .shelfDir(path)
@@ -137,10 +143,25 @@ export default function ShelfTab({ flash }: TabProps) {
       .finally(() => treePending.current.delete(key));
   }, []);
 
+  // Unfolding never navigates; every unfold re-reads the folder so new subfolders show up.
+  // Folding keeps the subtree mounted for the length of its exit animation, then drops it.
   const toggleNode = (path: string) => {
     const key = path.toLowerCase();
-    setTreeOpen((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
-    loadKids(path);
+    const isOpen = treeOpen.includes(key) && !closingRef.current.has(key);
+    if (isOpen) {
+      closingRef.current.add(key);
+      setTreeClosing((prev) => [...prev, key]);
+      window.setTimeout(() => {
+        // Opened again in the meantime: nothing to finish.
+        if (!closingRef.current.delete(key)) return;
+        setTreeClosing((prev) => prev.filter((k) => k !== key));
+        setTreeOpen((prev) => prev.filter((k) => k !== key));
+      }, 230);
+      return;
+    }
+    if (closingRef.current.delete(key)) setTreeClosing((prev) => prev.filter((k) => k !== key));
+    setTreeOpen((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    loadKids(path, true);
   };
 
   useEffect(() => {
@@ -190,8 +211,9 @@ export default function ShelfTab({ flash }: TabProps) {
     [rows, needle, filter]
   );
 
+  // Folders are drawn with the Shelf's own folder artwork, so only files ask Windows for an icon.
   const icon = useIcons(
-    shown.map((r) => r.path),
+    shown.filter((r) => !r.isDir).map((r) => r.path),
     96
   );
   // Separate lookup: the dragged-in paths are not on the shelf yet (and not in `shown`).
@@ -317,14 +339,43 @@ export default function ShelfTab({ flash }: TabProps) {
       .catch((e) => flash(String(e)));
   };
 
+  /** The tree's top folder for `path`: an added folder, or the folder opened off the shelf. */
+  const findRoot = useCallback(
+    (path: string): { name: string; path: string } | null => {
+      const added = rootFor(data.folders, path);
+      if (added) return { name: added.name, path: added.path };
+      if (looseRoot && sameOrInside(path, looseRoot)) {
+        const name = looseRoot.split(/[\\/]/).filter(Boolean).pop() ?? looseRoot;
+        return { name, path: looseRoot };
+      }
+      return null;
+    },
+    [data.folders, looseRoot]
+  );
+
+  useEffect(() => {
+    if (view.kind !== "folder") {
+      setLooseRoot(null);
+      return;
+    }
+    if (rootFor(data.folders, view.path)) return;
+    setLooseRoot((cur) => (cur && sameOrInside(view.path, cur) ? cur : view.path));
+  }, [view, data.folders]);
+
+  // The top of what can be browsed: the added folder the open one sits in, or the open folder
+  // itself when it came straight off the shelf. Nothing above it is ever reachable.
+  const topFolder = view.kind === "folder" ? findRoot(view.path)?.path ?? view.path : "";
+  const atTop = view.kind === "folder" && view.path.toLowerCase() === topFolder.toLowerCase();
+
   const goUp = () => {
     if (view.kind !== "folder") return;
-    openView(parentView(view.path, rootFor(data.folders, view.path)?.path ?? null));
+    const up = parentView(view.path, topFolder);
+    if (up) openView(up);
   };
 
   const breadcrumbs = useMemo(() => {
     if (view.kind !== "folder") return [] as { name: string; path: string }[];
-    const root = rootFor(data.folders, view.path);
+    const root = findRoot(view.path);
     if (!root) {
       const name = view.path.split(/[\\/]/).filter(Boolean).pop() ?? view.path;
       return [{ name, path: view.path }];
@@ -337,19 +388,9 @@ export default function ShelfTab({ flash }: TabProps) {
       out.push({ name: part, path: acc });
     }
     return out;
-  }, [view, data.folders]);
+  }, [view, findRoot]);
 
   const title = breadcrumbs[breadcrumbs.length - 1]?.name ?? "Shelf";
-
-  // The tree always starts at the shelf root (the folder added to ON THIS PC), never at the folder
-  // you happen to be in. A folder opened straight off the shelf is its own root.
-  const treeRoot = useMemo(() => {
-    if (view.kind !== "folder") return null;
-    const root = rootFor(data.folders, view.path);
-    if (root) return { name: root.name, path: root.path };
-    const name = view.path.split(/[\\/]/).filter(Boolean).pop() ?? view.path;
-    return { name, path: view.path };
-  }, [view, data.folders]);
 
   // The open folder's listing is already in hand, so its node starts expanded without a round trip.
   useEffect(() => {
@@ -360,17 +401,16 @@ export default function ShelfTab({ flash }: TabProps) {
     setTreeKids((p) => ({ ...p, [key]: dirs }));
   }, [view, listing]);
 
-  // Unfold the whole branch from the root down to the open folder, inside the one shared tree, so
-  // the folder you entered shows up open in place instead of only the root's children.
+  // Unfold every folder from the top folder down to the open one, so the folder you entered shows
+  // up open in place. Only ever adds: folders you folded elsewhere stay folded.
   useEffect(() => {
-    if (view.kind !== "folder" || !treeRoot) return;
-    const chain = [treeRoot.path];
-    if (view.path.length > treeRoot.path.length) {
-      let acc = treeRoot.path;
-      for (const part of view.path.slice(treeRoot.path.length).split(/[\\/]/).filter(Boolean)) {
-        acc = sep(acc) + part;
-        chain.push(acc);
-      }
+    if (view.kind !== "folder") return;
+    const base = findRoot(view.path)?.path ?? view.path;
+    const chain = chainFrom(base, view.path);
+    const keys = chain.map((c) => c.toLowerCase());
+    if (keys.some((k) => closingRef.current.has(k))) {
+      keys.forEach((k) => closingRef.current.delete(k));
+      setTreeClosing((prev) => prev.filter((k) => !keys.includes(k)));
     }
     setTreeOpen((prev) => {
       const next = [...prev];
@@ -386,7 +426,7 @@ export default function ShelfTab({ flash }: TabProps) {
     });
     // Every ancestor has to hold its subfolder list before the open branch can be drawn.
     for (const c of chain.slice(0, -1)) loadKids(c);
-  }, [view, treeRoot, loadKids]);
+  }, [view, findRoot, loadKids]);
 
   // Only a change of the open folder asks the sidebar to scroll; a caret toggle never does.
   useEffect(() => {
@@ -405,10 +445,21 @@ export default function ShelfTab({ flash }: TabProps) {
     row.scrollIntoView({ block: "nearest" });
   }, [view, treeOpen, treeKids]);
 
+  // One tree per added folder, so every added folder can be unfolded at once. A folder opened
+  // straight off the shelf (not inside any added folder) gets its own tree while it is open.
+  const treeRoots = useMemo(() => {
+    const out = data.folders.map((f) => ({ name: f.name, path: f.path }));
+    const top = view.kind === "folder" ? findRoot(view.path) : null;
+    if (top && !out.some((r) => r.path.toLowerCase() === top.path.toLowerCase())) out.push(top);
+    return out;
+  }, [view, data.folders, findRoot]);
+
   const renderNode = (node: { name: string; path: string }, depth: number): React.ReactElement | null => {
     if (depth > 16) return null;
     const key = node.path.toLowerCase();
-    const open = treeOpen.includes(key);
+    const closing = treeClosing.includes(key);
+    const mounted = treeOpen.includes(key);
+    const open = mounted && !closing;
     const kids = treeKids[key];
     const active = view.kind === "folder" && view.path.toLowerCase() === key;
     const pad = 4 + depth * 13;
@@ -424,25 +475,34 @@ export default function ShelfTab({ flash }: TabProps) {
           </button>
           <button
             className="tree-name"
-            onClick={() => openView({ kind: "folder", path: node.path })}
+            onClick={() => {
+              openView({ kind: "folder", path: node.path });
+              if (!open) toggleNode(node.path);
+            }}
             title={node.path}
           >
-            <Folder size={15} />
+            <FolderIcon variant="side" size={20} />
             <span>{node.name}</span>
           </button>
         </div>
-        {open &&
-          (kids === undefined ? (
-            <div className="tree-hint" style={{ paddingLeft: pad + 26 }}>
-              …
+        {mounted && (
+          // Mounts when the folder unfolds (fade + slide down) and stays until its exit ends.
+          <div className={`tree-kids ${closing ? "closing" : ""}`}>
+            <div className="tree-kids-in">
+              {kids === undefined ? (
+                <div className="tree-hint" style={{ paddingLeft: pad + 26 }}>
+                  …
+                </div>
+              ) : kids.length === 0 ? (
+                <div className="tree-hint" style={{ paddingLeft: pad + 26 }}>
+                  No subfolders
+                </div>
+              ) : (
+                kids.map((k) => renderNode(k, depth + 1))
+              )}
             </div>
-          ) : kids.length === 0 ? (
-            <div className="tree-hint" style={{ paddingLeft: pad + 26 }}>
-              No subfolders
-            </div>
-          ) : (
-            kids.map((k) => renderNode(k, depth + 1))
-          ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -655,7 +715,7 @@ export default function ShelfTab({ flash }: TabProps) {
               onClick={() => openView({ kind: "folder", path: f.path })}
               title={f.path}
             >
-              <Folder size={18} />
+              <FolderIcon variant="side" size={22} />
               <span>{f.name}</span>
               <i
                 className="shelf-x"
@@ -675,11 +735,11 @@ export default function ShelfTab({ flash }: TabProps) {
             <Plus size={16} /> Add folder
           </button>
 
-          {treeRoot && (
+          {treeRoots.length > 0 && (
             <>
               <div className="shelf-sec">FOLDERS</div>
               <div className="shelf-tree" ref={treeRef}>
-                {renderNode(treeRoot, 0)}
+                {treeRoots.map((r) => renderNode(r, 0))}
               </div>
             </>
           )}
@@ -696,7 +756,7 @@ export default function ShelfTab({ flash }: TabProps) {
                       {img ? (
                         <img src={img} alt="" draggable={false} />
                       ) : (
-                        <Folder size={44} strokeWidth={1.2} />
+                        <FolderIcon variant="main" size={52} />
                       )}
                     </span>
                   );
@@ -732,7 +792,13 @@ export default function ShelfTab({ flash }: TabProps) {
                 >
                   <ChevronLeft size={18} />
                 </button>
-                <button className="shelf-back" onClick={goUp} aria-label="Up" title="Up one level">
+                <button
+                  className="shelf-back"
+                  onClick={goUp}
+                  disabled={atTop}
+                  aria-label="Up"
+                  title={atTop ? "Already at the top of this folder" : "Up one level"}
+                >
                   <ArrowUp size={17} />
                 </button>
               </>
@@ -757,7 +823,7 @@ export default function ShelfTab({ flash }: TabProps) {
                 className="shelf-explorer"
                 onClick={() => api.shelfReveal(view.path).catch((e) => flash(String(e)))}
               >
-                <Folder size={16} /> Open in Explorer
+                <FolderIcon variant="side" size={20} /> Open in Explorer
               </button>
             )}
           </div>
@@ -769,13 +835,14 @@ export default function ShelfTab({ flash }: TabProps) {
             onPointerUp={() => (pointer.current = null)}
             onPointerCancel={() => (pointer.current = null)}
           >
-            {shown.map((r) => {
+            {shown.map((r, i) => {
               const img = icon(r.path);
               const isSel = sel.includes(r.path);
               return (
                 <div
                   key={r.path}
                   className={`tile ${isSel ? "sel" : ""} ${r.missing ? "missing" : ""}`}
+                  style={{ animationDelay: `${Math.min(i, 18) * 18}ms` }}
                   onPointerDown={(e) => onTilePointerDown(r, e)}
                   onPointerMove={onTilePointerMove}
                   onClick={(e) => pick(r, e)}
@@ -786,10 +853,10 @@ export default function ShelfTab({ flash }: TabProps) {
                   <span className="tile-ico">
                     {r.missing ? (
                       <AlertTriangle size={40} className="tile-miss" />
+                    ) : r.isDir ? (
+                      <FolderIcon variant="main" size={88} className="tile-folder" />
                     ) : img ? (
                       <img src={img} alt="" draggable={false} />
-                    ) : r.isDir ? (
-                      <Folder size={64} className="tile-folder" strokeWidth={1.2} />
                     ) : (
                       <span className="letter">{r.name.slice(0, 1).toUpperCase()}</span>
                     )}

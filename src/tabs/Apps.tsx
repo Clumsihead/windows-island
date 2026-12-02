@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, Star, Trash2 } from "lucide-react";
 import { api, AppEntry } from "../api";
+import { useAppIcons } from "../appIcons";
 import { useIcons, useLocal } from "../hooks";
 import { useActivePill } from "../ui";
 import type { TabProps } from "../App";
@@ -53,12 +54,12 @@ export default function Apps({ flash, collapse }: TabProps) {
       const starred = favs.filter((p) => byPath.has(p)).slice(0, 4);
       if (starred.length) out.push({ title: "STARRED", rows: starred.map((p) => appRow(byPath.get(p)!)) });
       if (recentPaths.length) out.push({ title: "RECENT", rows: recentPaths.map((p) => appRow(byPath.get(p)!)) });
-      out.push({ title: "APPLICATIONS", rows: all.slice(0, 40).map(appRow) });
+      out.push({ title: "APPLICATIONS", rows: all.map(appRow) });
       out.push({ title: "SNIPPETS", rows: snippets.map(snipRow), action: "newSnippet" });
     } else {
       const matches = all.filter((a) => a.name.toLowerCase().includes(needle));
       matches.sort((a, b) => Number(!a.name.toLowerCase().startsWith(needle)) - Number(!b.name.toLowerCase().startsWith(needle)));
-      if (matches.length) out.push({ title: "APPLICATIONS", rows: matches.slice(0, 12).map(appRow) });
+      if (matches.length) out.push({ title: "APPLICATIONS", rows: matches.slice(0, 60).map(appRow) });
       const f = files.filter((x) => x.name.toLowerCase().includes(needle)).slice(0, 8);
       if (f.length) out.push({ title: "FILES", rows: f.map((x) => ({ kind: "file" as const, key: `f:${x.path}`, name: x.name, path: x.path })) });
       const s = snippets.filter((x) => x.name.toLowerCase().includes(needle) || x.text.toLowerCase().includes(needle));
@@ -68,7 +69,12 @@ export default function Apps({ flash, collapse }: TabProps) {
   }, [q, all, files, favs, recents, snippets]);
 
   const flat = useMemo(() => sections.flatMap((s) => s.rows), [sections]);
-  const icon = useIcons(flat.map((r) => r.path), 48);
+  const appIcon = useAppIcons();
+  // Apps that already have a brand icon do not need the Windows one fetched at all.
+  const icon = useIcons(
+    flat.filter((r) => !(r.kind === "app" && appIcon(r.name))).map((r) => r.path),
+    48
+  );
 
   useEffect(() => setSel(0), [q]);
   useEffect(() => {
@@ -134,10 +140,11 @@ export default function Apps({ flash, collapse }: TabProps) {
               index += 1;
               const i = index;
               const on = i === sel;
-              const img = icon(r.path);
+              const brand = r.kind === "app" ? appIcon(r.name) : undefined;
+              const img = brand ?? icon(r.path);
               return (
                 <div key={r.key} className={`arow2 ${on ? "sel" : ""}`} onMouseMove={() => sel !== i && setSel(i)} onClick={() => run(r)}>
-                  <span className="aico">{img ? <img src={img} alt="" /> : r.name.slice(0, 1).toUpperCase()}</span>
+                  <span className={`aico ${brand ? "brand" : ""}`}>{img ? <img src={img} alt="" /> : r.name.slice(0, 1).toUpperCase()}</span>
                   <span className="aname">{r.name}</span>
                   {on && <small className="aact-hint">↵ {r.kind === "snippet" ? "Paste" : "Open"}</small>}
                   <small className="alabel">{label[r.kind]}</small>

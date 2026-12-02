@@ -1,3 +1,4 @@
+import { FOLDER_MAIN, FOLDER_SIDE } from "./folderArt";
 import { useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 /** Where the active item of a row sits, so a single element can slide to it instead of a highlight
@@ -78,5 +79,28 @@ export function PillSlider({
         onChange={(e) => onChange(Number(e.target.value))}
       />
     </label>
+  );
+}
+
+/** The Shelf's folder artwork: `main` for the big grid tiles, `side` for the sidebar tree and the
+ *  folder shortcuts (see folderArt.ts). */
+export function FolderIcon({
+  size = 18,
+  variant = "side",
+  className = "",
+}: {
+  size?: number;
+  variant?: "main" | "side";
+  className?: string;
+}) {
+  return (
+    <img
+      className={`folder-ico ${className}`}
+      src={variant === "main" ? FOLDER_MAIN : FOLDER_SIDE}
+      width={size}
+      height={size}
+      alt=""
+      draggable={false}
+    />
   );
 }

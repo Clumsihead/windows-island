@@ -43,15 +43,25 @@ export function backLabel(history: NavView[]): string | null {
   return history.length > 1 ? viewName(history[history.length - 2]) : null;
 }
 
-/**
- * Target of the ↑ button: the parent folder, or the Shelf once the top of the root is reached. A
- * folder that was never added to ON THIS PC has no known root, so it still climbs to its parent.
- */
-export function parentView(path: string, rootPath: string | null): NavView {
-  const atRoot = rootPath !== null && path.toLowerCase() === rootPath.toLowerCase();
-  if (!atRoot) {
-    const cut = path.replace(/[\\/][^\\/]+[\\/]?$/, "");
-    if (cut && cut !== path) return { kind: "folder", path: cut };
+/** Every folder from `base` (an added folder) down to `path`, inclusive. */
+export function chainFrom(base: string, path: string): string[] {
+  const out = [base];
+  if (path.length > base.length) {
+    let acc = base;
+    for (const part of path.slice(base.length).split(/[\\/]/).filter(Boolean)) {
+      acc = (acc.endsWith("\\") || acc.endsWith("/") ? acc : acc + "\\") + part;
+      out.push(acc);
+    }
   }
-  return { kind: "shelf" };
+  return out;
+}
+
+/**
+ * Target of the ↑ button: the parent folder, never above `basePath` (the folder that was added to
+ * the shelf). At that top folder there is nowhere further up, so it returns `null`.
+ */
+export function parentView(path: string, basePath: string): NavView | null {
+  if (path.toLowerCase() === basePath.toLowerCase()) return null;
+  const chain = chainFrom(basePath, path);
+  return chain.length > 1 ? { kind: "folder", path: chain[chain.length - 2] } : null;
 }

@@ -377,6 +377,7 @@ small { font-size: 12.5px; color: var(--muted); }
 .arow2 { position: relative; z-index: 1; display: flex; align-items: center; gap: 13px; height: 52px; padding: 0 10px 0 14px; border-radius: 16px; cursor: pointer; }
 .arow2.sel { background: transparent; }
 .aico { width: 34px; height: 34px; flex: none; border-radius: 9px; overflow: hidden; display: grid; place-items: center; background: var(--card3); color: var(--olive); font-weight: 500; }
+.aico.brand { background: #f1f1f4; padding: 4px; }
 .aico img { width: 100%; height: 100%; object-fit: contain; }
 .aname { flex: 1; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alabel { margin-left: auto; padding-right: 8px; font-size: 14px; color: var(--muted); }
@@ -554,6 +555,15 @@ small { font-size: 12.5px; color: var(--muted); }
 .tree-name { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13.5px; text-align: left; }
 .tree-name > svg { color: #d9c96a; flex: none; }
 .tree-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-kids { display: grid; grid-template-rows: 1fr; animation: treeKids 0.26s cubic-bezier(0.22, 0.8, 0.3, 1) backwards; }
+.tree-kids-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
+@keyframes treeKids { from { grid-template-rows: 0fr; opacity: 0; transform: translateY(-8px); } }
+.tile { animation: tileIn 0.3s cubic-bezier(0.22, 0.8, 0.3, 1) backwards; }
+@keyframes tileIn { from { opacity: 0; transform: translateY(8px); } }
+.tree-kids.closing { animation: treeKidsOut 0.22s cubic-bezier(0.4, 0, 0.8, 0.4) forwards; pointer-events: none; }
+@keyframes treeKidsOut { to { grid-template-rows: 0fr; opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .tree-kids, .tile { animation: none; } .tree-kids.closing { display: none; } }
+.folder-ico { flex: none; display: block; }
 .tree-hint { padding: 3px 6px 4px; color: var(--muted); font-size: 12.5px; }
 .shelf-main { position: relative; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .shelf-crumbs { display: flex; align-items: center; gap: 4px; height: 40px; flex: none; font-size: 14.5px; color: var(--muted); }

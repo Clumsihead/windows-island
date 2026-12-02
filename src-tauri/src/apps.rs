@@ -2,6 +2,7 @@
 //! list) can be launched, so the UI can never be talked into running arbitrary paths.
 
 use std::collections::HashSet;
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -30,7 +31,11 @@ fn walk(dir: &Path, out: &mut Vec<AppEntry>, seen: &mut HashSet<String>) {
         let p = e.path();
         if p.is_dir() {
             walk(&p, out, seen);
-        } else if p.extension().map(|x| x.eq_ignore_ascii_case("lnk")).unwrap_or(false) {
+        } else if p
+            .extension()
+            .map(|x| x.eq_ignore_ascii_case("lnk") || x.eq_ignore_ascii_case("url"))
+            .unwrap_or(false)
+        {
             let Some(name) = p.file_stem().map(|s| s.to_string_lossy().to_string()) else { continue };
             let lower = name.to_lowercase();
             if lower.contains("uninstall") || !seen.insert(lower) {
@@ -39,6 +44,39 @@ fn walk(dir: &Path, out: &mut Vec<AppEntry>, seen: &mut HashSet<String>) {
             out.push(AppEntry { name, path: p.to_string_lossy().to_string() });
         }
     }
+}
+
+/// Prefix of the launch path of Microsoft Store (UWP) apps, which have no shortcut file.
+pub const STORE_PREFIX: &str = "shell:AppsFolder\\";
+
+/// Everything Start lists under "All apps", including Microsoft Store apps (Photos, Calculator, a
+/// Spotify or WhatsApp from the Store...) that have no .lnk in the Start Menu folders. Asked of
+/// PowerShell's `Get-StartApps`, so it needs no extra Windows API surface; any failure just means
+/// the shortcut-based list is used on its own.
+fn start_apps() -> Vec<AppEntry> {
+    let script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; \
+                  Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress";
+    let Ok(out) = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .output()
+    else {
+        return vec![];
+    };
+    let Ok(json) = serde_json::from_slice::<serde_json::Value>(&out.stdout) else { return vec![] };
+    let items = match json {
+        serde_json::Value::Array(a) => a,
+        v @ serde_json::Value::Object(_) => vec![v], // a single app is not wrapped in an array
+        _ => vec![],
+    };
+    items
+        .into_iter()
+        .filter_map(|v| {
+            let name = v.get("Name")?.as_str()?.trim().to_string();
+            let id = v.get("AppID")?.as_str()?.trim().to_string();
+            (!name.is_empty() && !id.is_empty()).then(|| AppEntry { name, path: format!("{STORE_PREFIX}{id}") })
+        })
+        .collect()
 }
 
 fn build_index() -> Vec<AppEntry> {
@@ -52,6 +90,16 @@ fn build_index() -> Vec<AppEntry> {
     let (mut out, mut seen) = (Vec::new(), HashSet::new());
     for r in roots {
         walk(&r, &mut out, &mut seen);
+    }
+    // Store apps and anything else Start shows that has no shortcut. Shortcuts win on a name clash
+    // (their icons are better), and the four built-in entries the Apps tab adds itself are skipped.
+    const BUILTIN_NAMES: [&str; 4] = ["settings", "file explorer", "task manager", "calculator"];
+    for a in start_apps() {
+        let lower = a.name.to_lowercase();
+        if lower.contains("uninstall") || BUILTIN_NAMES.contains(&lower.as_str()) || !seen.insert(lower) {
+            continue;
+        }
+        out.push(a);
     }
     out.sort_by_key(|a| a.name.to_lowercase());
     out
@@ -74,7 +122,7 @@ pub fn shell_open(target: &str) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn apps_list(state: State<'_, AppIndex>) -> Vec<AppEntry> {
     let mut list = state.list.lock().unwrap();
     if list.is_empty() {

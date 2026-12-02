@@ -16,6 +16,7 @@ import StatsTab from "./tabs/StatsTab";
 import ClipboardTab from "./tabs/ClipboardTab";
 import ShelfTab from "./tabs/Shelf";
 import Apps from "./tabs/Apps";
+import { startAppIconSync } from "./appIcons";
 import Wallpaper from "./tabs/Wallpaper";
 import PowerTab from "./tabs/PowerTab";
 import SettingsTab from "./tabs/SettingsTab";
@@ -115,6 +116,11 @@ export default function App() {
     msgTimer.current = window.setTimeout(() => setMessage(""), 2600);
   }, []);
   const collapse = useCallback(() => api.setExpanded(false), []);
+
+  // Brand icons for the Apps tab: once per launch, in the background, kept on this PC.
+  useEffect(() => {
+    startAppIconSync();
+  }, []);
 
   // Window <-> Rust state
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { api, onSettings, FullscreenMode, SizeKey, UpdateInfo, UpdaterStatus, Visibility } from "../api";
+import { isOnlineAppIconsEnabled, setOnlineAppIcons } from "../appIcons";
 import { formatTime, useHour24 } from "../hooks";
 import {
   DARK_TEXT,
@@ -48,6 +49,7 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
   const [autoUpdate, setAutoUpdate] = useState(false);
   const [startup, setStartup] = useState(false);
   const [h24, toggleH24] = useHour24();
+  const [brandIcons, setBrandIcons] = useState(isOnlineAppIconsEnabled);
   const [status, setStatus] = useState<UpdaterStatus | null>(null);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<{ text: string; bad: boolean } | null>(null);
@@ -145,6 +147,36 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
           <div className="seg" role="group" aria-label="Clock format">
             <button className={h24 ? "on" : ""} onClick={() => !h24 && toggleH24()}>24-hour</button>
             <button className={!h24 ? "on" : ""} onClick={() => h24 && toggleH24()}>12-hour</button>
+          </div>
+        </div>
+        <div className="srow">
+          <div>
+            Brand icons for apps
+            <small>
+              {brandIcons
+                ? "Fetched once per launch from Iconify and kept on this PC; app names never leave it. Offline, Windows icons are used"
+                : "Apps use their Windows icons"}
+            </small>
+          </div>
+          <div className="seg" role="group" aria-label="Brand icons for apps">
+            <button
+              className={brandIcons ? "on" : ""}
+              onClick={() => {
+                setBrandIcons(true);
+                setOnlineAppIcons(true);
+              }}
+            >
+              On
+            </button>
+            <button
+              className={!brandIcons ? "on" : ""}
+              onClick={() => {
+                setBrandIcons(false);
+                setOnlineAppIcons(false);
+              }}
+            >
+              Off
+            </button>
           </div>
         </div>
         <div className="srow">

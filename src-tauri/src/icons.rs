@@ -11,7 +11,7 @@ use std::sync::{Mutex, OnceLock};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use windows::core::{Interface, HSTRING, PCWSTR};
 use windows::Storage::FileProperties::{ThumbnailMode, ThumbnailOptions};
-use windows::Storage::StorageFile;
+use windows::Storage::{StorageFile, StorageFolder};
 use windows::Storage::Streams::DataReader;
 use windows::Win32::Graphics::Gdi::{
     CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
@@ -23,7 +23,7 @@ use windows::Win32::System::Com::{
     STGM_READ,
 };
 use windows::Win32::UI::Shell::{
-    IShellLinkW, SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_SMALLICON, ShellLink,
+    IShellLinkW, SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_PIDL, SHGFI_SMALLICON, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
@@ -33,9 +33,8 @@ fn cache() -> &'static Mutex<HashMap<(String, u32), String>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub(crate) fn thumbnail(path: &str, size: u32) -> windows::core::Result<Option<String>> {
-    let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))?.get()?;
-    let thumb = file.GetThumbnailAsync(ThumbnailMode::SingleItem, size, ThumbnailOptions::default())?.get()?;
+/// Reads a shell thumbnail stream into a data URL.
+fn thumb_data_url(thumb: windows::Storage::FileProperties::StorageItemThumbnail) -> windows::core::Result<Option<String>> {
     let len = thumb.Size()? as u32;
     if len == 0 || len > 4_000_000 {
         return Ok(None);
@@ -52,6 +51,21 @@ pub(crate) fn thumbnail(path: &str, size: u32) -> windows::core::Result<Option<S
         "image/jpeg"
     };
     Ok(Some(format!("data:{mime};base64,{}", B64.encode(buf))))
+}
+
+pub(crate) fn thumbnail(path: &str, size: u32) -> windows::core::Result<Option<String>> {
+    let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))?.get()?;
+    let thumb = file.GetThumbnailAsync(ThumbnailMode::SingleItem, size, ThumbnailOptions::default())?.get()?;
+    thumb_data_url(thumb)
+}
+
+/// A folder's Explorer thumbnail: the modern Windows folder with the white sheets showing when it
+/// has something inside (or a preview of its content). `StorageFile` cannot open a folder, which is
+/// why folders used to fall back to the flat classic icon.
+fn folder_thumbnail(path: &str, size: u32) -> windows::core::Result<Option<String>> {
+    let folder = StorageFolder::GetFolderFromPathAsync(&HSTRING::from(path))?.get()?;
+    let thumb = folder.GetThumbnailAsync(ThumbnailMode::SingleItem, size, ThumbnailOptions::default())?.get()?;
+    thumb_data_url(thumb)
 }
 
 /// The .exe (or folder, or document) a shortcut points at.
@@ -190,11 +204,48 @@ unsafe fn icon_png(icon: HICON) -> Option<String> {
     png
 }
 
+/// The icon of a Microsoft Store app (`shell:AppsFolder\<id>`), which has no file to ask about: it is
+/// looked up through the shell item the Start menu itself uses.
+fn store_app_icon_png(path: &str, size: u32) -> Option<String> {
+    let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        let mut pidl: *mut windows::Win32::UI::Shell::Common::ITEMIDLIST = std::ptr::null_mut();
+        windows::Win32::UI::Shell::SHParseDisplayName(PCWSTR(wide.as_ptr()), None, &mut pidl, 0, None).ok()?;
+        if pidl.is_null() {
+            return None;
+        }
+        let mut info = SHFILEINFOW::default();
+        let flags = SHGFI_ICON
+            | SHGFI_PIDL
+            | if size > 32 { SHGFI_LARGEICON } else { SHGFI_SMALLICON };
+        let ok = SHGetFileInfoW(
+            PCWSTR(pidl as *const u16),
+            FILE_ATTRIBUTE_NORMAL,
+            Some(&mut info),
+            std::mem::size_of::<SHFILEINFOW>() as u32,
+            flags,
+        );
+        windows::Win32::System::Com::CoTaskMemFree(Some(pidl as *const _));
+        if ok == 0 || info.hIcon.is_invalid() {
+            return None;
+        }
+        let png = icon_png(info.hIcon);
+        let _ = DestroyIcon(info.hIcon);
+        png
+    }
+}
+
 fn icon_for(path: &str, size: u32) -> Option<String> {
+    if path.starts_with(crate::apps::STORE_PREFIX) {
+        return store_app_icon_png(path, size);
+    }
     if let Some(target) = resolve_lnk(path) {
         if let Some(url) = thumbnail(&target, size).ok().flatten().or_else(|| shell_icon_png(&target, size)) {
             return Some(url);
         }
+    }
+    if Path::new(path).is_dir() {
+        return folder_thumbnail(path, size).ok().flatten().or_else(|| shell_icon_png(path, size));
     }
     thumbnail(path, size).ok().flatten().or_else(|| shell_icon_png(path, size))
 }
