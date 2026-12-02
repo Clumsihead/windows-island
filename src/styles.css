@@ -148,6 +148,9 @@ small { font-size: 12.5px; color: var(--muted); }
 @keyframes content-swap { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
 @keyframes content-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .toast { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 16px; background: var(--card3); font-size: 13px; box-shadow: 0 8px 30px #000a; z-index: 5; white-space: nowrap; }
+/* The shelf has a keyboard-hint row along its bottom edge, so its notes float above it instead of
+   covering the hints. */
+.toast-shelf { bottom: 58px; }
 
 .card { background: var(--card); border-radius: 28px; padding: 14px 18px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; margin-bottom: 6px; }
@@ -514,6 +517,9 @@ small { font-size: 12.5px; color: var(--muted); }
 
 /* ============ shelf tab ============ */
 .shelf { height: 100%; display: flex; flex-direction: column; gap: 12px; }
+/* The panel takes the focus itself so its shortcut keys keep working after a tile is clicked; it is
+   only a focus holder, so it never draws the keyboard focus ring around the whole shelf. */
+.shelf:focus, .shelf:focus-visible { outline: none; }
 .shelf .searchbar { padding-right: 10px; gap: 12px; }
 .shelf .searchbar input { min-width: 70px; }
 .shelf-filters { position: relative; overflow-x: auto; scrollbar-width: none; flex: none; }

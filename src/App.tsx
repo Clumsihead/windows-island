@@ -440,7 +440,7 @@ export default function App() {
                 <button className="nudge-x" onClick={() => setNudgeOff(true)} aria-label="Not now" title="Not now">×</button>
               </div>
             )}
-            {message && <div className="toast">{message}</div>}
+            {message && <div className={`toast ${tab === "Shelf" ? "toast-shelf" : ""}`}>{message}</div>}
           </div>
         </div>
       </div>

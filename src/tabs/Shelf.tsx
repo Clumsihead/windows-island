@@ -69,6 +69,8 @@ export default function ShelfTab({ flash }: TabProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const gridRef = useRef<HTMLDivElement>(null);
+  // Focus target for the panel's shortcut keys (see the container below).
+  const shelfEl = useRef<HTMLDivElement>(null);
   const pointer = useRef<{ x: number; y: number; paths: string[]; fired: boolean } | null>(null);
   // What is being dragged in over the open folder, and when its "copied" note goes away.
   const [incoming, setIncoming] = useState<Incoming | null>(null);
@@ -256,7 +258,6 @@ export default function ShelfTab({ flash }: TabProps) {
         .shelfRemove(targetPaths)
         .then(() => {
           setSel([]);
-          flash("Removed from the shelf");
         })
         .catch((e) => flash(String(e)));
       return;
@@ -284,6 +285,8 @@ export default function ShelfTab({ flash }: TabProps) {
   const cancelRename = () => {
     renamingRef.current = null;
     setRenaming(null);
+    // The rename box took the focus; give it back so the next F2 / Delete works straight away.
+    shelfEl.current?.focus();
   };
 
   const commitRename = () => {
@@ -291,6 +294,7 @@ export default function ShelfTab({ flash }: TabProps) {
     const name = draft.trim();
     renamingRef.current = null;
     setRenaming(null);
+    shelfEl.current?.focus();
     if (!path || !name) return;
     api
       .shelfRename(path, name)
@@ -583,7 +587,20 @@ export default function ShelfTab({ flash }: TabProps) {
   };
 
   return (
-    <div className="shelf" onKeyDown={onKeyDown}>
+    <div
+      className="shelf"
+      ref={shelfEl}
+      // The tiles are plain divs, so a click on one would otherwise leave the focus on the document
+      // and the panel would stop seeing F2, Delete and Ctrl+C. Focus lands here instead, while
+      // clicks inside real text fields (search, rename) keep their own focus.
+      tabIndex={-1}
+      onPointerDown={(e) => {
+        const el = e.target as HTMLElement;
+        if (el.closest("input, textarea")) return;
+        shelfEl.current?.focus();
+      }}
+      onKeyDown={onKeyDown}
+    >
       <div className="searchbar">
         <Search size={20} />
         <input
