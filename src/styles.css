@@ -111,9 +111,10 @@ small { font-size: 12.5px; color: var(--muted); }
 .nside.left { justify-content: flex-start; }
 .nside.right { justify-content: flex-end; }
 .ctext { font-size: 19px; font-weight: 600; line-height: 1; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
-/* level bars: round dots at rest, bars that follow the audio while something plays */
-.lvl { --eqc: #ff5a1f; display: flex; align-items: center; gap: 3px; height: 20px; }
-.lvl i { width: 4px; height: 4px; border-radius: 2px; background: var(--eqc); transition: height 90ms linear; }
+/* level bars: round dots at rest, bars that follow the audio while something plays. Their colour is
+   the artwork's, the same hue the media card's glow is lit with (--mc-h / --mc-sa, set on the stage). */
+.lvl { --eqc: hsl(var(--mc-h) var(--mc-sa) 58%); display: flex; align-items: center; gap: 3px; height: 20px; }
+.lvl i { width: 4px; height: 4px; border-radius: 2px; background: var(--eqc); transition: height 90ms linear, background-color 600ms ease; }
 .src { position: relative; width: 24px; height: 24px; border-radius: 7px; overflow: hidden; display: grid; place-items: center; color: var(--olive); flex: none; }
 .src img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
 .src.art img.main { object-fit: cover; } /* artwork fills the square; a favicon keeps its shape */

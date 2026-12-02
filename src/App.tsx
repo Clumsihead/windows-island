@@ -8,7 +8,7 @@ import { usePoll, useClock, useHour24, formatTime, mmss } from "./hooks";
 import { useTimer } from "./timer";
 import { SpringBox, OPEN, RETAB, CLOSE, Box } from "./spring";
 import { useActivePill } from "./ui";
-import MediaCard from "./media";
+import MediaCard, { useArtTint } from "./media";
 import Notch from "./notch";
 import Controls from "./tabs/Controls";
 import Today from "./tabs/Today";
@@ -225,6 +225,10 @@ export default function App() {
     };
   }, [trackKey]);
 
+  // The artwork's colours live on the island, so the notch's level bars and the media card's glow are
+  // lit by the same hue.
+  const tint = useArtTint(art);
+
   // The morph
   const playing = media.available && media.playing;
   // Hovering while something plays stops at the notch (stage 0) and waits for a scroll;
@@ -366,7 +370,7 @@ export default function App() {
   const tabProps: TabProps = { flash, collapse };
 
   return (
-    <main className="stage" style={{ ["--ui" as string]: eff } as CSSProperties}>
+    <main className="stage" style={{ ["--ui" as string]: eff, ...tint } as CSSProperties}>
       <div ref={boxRef} className={`island is-${mode}${tuckedNow ? " is-tucked" : ""}`}>
         <i className="shape" aria-hidden />
         <div className="body">

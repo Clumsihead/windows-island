@@ -56,8 +56,8 @@ function dominantTint(img: HTMLImageElement): Tint | null {
 
 let lastTint: { art: string; tint: Tint | null } | null = null;
 
-/** Card colours taken from the artwork. Without artwork the card keeps its default orange. */
-function useArtTint(art: string | null): CSSProperties | undefined {
+/** Colours taken from the artwork, set on the island so the notch's bars and the card's glow match. */
+export function useArtTint(art: string | null): CSSProperties | undefined {
   const [tint, setTint] = useState<Tint | null>(lastTint && lastTint.art === art ? lastTint.tint : null);
   useEffect(() => {
     if (!art) return setTint(null);
@@ -303,10 +303,9 @@ function Text({ media }: { media: Media }) {
 export default function MediaCard({
   media, art, device, layout,
 }: { media: Media; art: string | null; device?: string | null; layout: "wide" | "peek" }) {
-  const tint = useArtTint(art);
   if (layout === "peek") {
     return (
-      <div className="mcard peek" style={tint}>
+      <div className="mcard peek">
         <div className="mc-row">
           <Art media={media} art={art} />
           <Text media={media} />
@@ -317,7 +316,7 @@ export default function MediaCard({
     );
   }
   return (
-    <div className="mcard wide" style={tint}>
+    <div className="mcard wide">
       {device && <div className="mc-device">{device}</div>}
       <div className="mc-row">
         <Art media={media} art={art} />
