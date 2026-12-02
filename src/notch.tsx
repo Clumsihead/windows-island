@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Music2 } from "lucide-react";
 import { api, Media } from "./api";
-import { useIcons } from "./hooks";
-import { faviconUrl, isBrowser, siteOf } from "./source";
+import { useIcons, useSiteFavicon } from "./hooks";
+import { isBrowser, siteOf } from "./source";
 
 const BARS = 5;
 /** How often the level is read while a track plays. ~12 times a second looks live without costing much. */
@@ -70,10 +70,9 @@ function LevelBars({ active }: { active: boolean }) {
 }
 
 /**
- * The picture of what is playing. A browser plays whatever page is on screen, so the artwork (a video's
- * poster, an album cover) says more than the browser's own icon: it becomes the picture, with the site's
- * favicon in the corner. Without artwork the favicon, or failing that the browser's icon, stands in.
- * Apps outside a browser keep their icon, falling back to the artwork and then a note.
+ * The picture of what is playing: the artwork (a cover, a video's poster) when the player has one,
+ * with the player — or the site, in a browser — badged into the corner. Without artwork the site's
+ * favicon or the player's icon stands in, and with neither there is a note.
  */
 function SourceIcon({ media, art }: { media: Media; art: string | null }) {
   const [exe, setExe] = useState<string | null>(null);
@@ -87,15 +86,12 @@ function SourceIcon({ media, art }: { media: Media; art: string | null }) {
   }, [media.available, media.app]);
   const icon = useIcons([exe], 48)(exe);
   const site = siteOf(media);
-  const [favFailed, setFavFailed] = useState(false);
-  useEffect(() => setFavFailed(false), [site]);
-  const fav = site && !favFailed ? faviconUrl(site) : null;
+  const [fav, favFail] = useSiteFavicon(site);
   const browser = isBrowser(media.app);
-  // The artwork (an album cover, a video's poster) identifies what is playing far better than the
-  // player's logo, so it is the picture for every player; the player (or the site, in a browser) is
-  // the small badge. Without artwork the player's icon stands in.
   const main = art ?? fav ?? icon;
   const badge = art ? fav ?? icon : null;
+  // the favicon is the only picture here that can fail; the artwork and the icon come from local sources
+  const mainIsFav = !art && !icon;
   if (!main) {
     return (
       <span className="src" title={media.app || undefined}>
@@ -105,10 +101,10 @@ function SourceIcon({ media, art }: { media: Media; art: string | null }) {
   }
   return (
     <span
-      className={`src ${main === art ? "art" : ""} ${badge ? "has-badge" : ""}`}
+      className={`src ${art ? "art" : ""} ${badge ? "has-badge" : ""}`}
       title={[site ?? (browser ? media.artist : ""), media.app].filter(Boolean).join(" · ") || undefined}
     >
-      <img className="main" src={main} alt="" onError={() => main === fav && setFavFailed(true)} />
+      <img className="main" src={main} alt="" onError={mainIsFav ? favFail : undefined} />
       {badge && <img className="badge" src={badge} alt="" />}
     </span>
   );

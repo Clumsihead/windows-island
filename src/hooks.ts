@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "./api";
+import { faviconUrl } from "./source";
 
 /** Calls `fn` on an interval (and immediately) while `enabled`. */
 export function usePoll<T>(fn: () => Promise<T>, ms: number, initial: T, enabled = true): T {
@@ -132,6 +133,17 @@ export function useIcons(paths: (string | null | undefined)[], size = 40): (p?: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return (p) => (p ? iconCache.get(`${size}|${p}`) : undefined);
+}
+
+/**
+ * The favicon of the site a browser is playing from, and a handler that drops it once it fails to load.
+ * Null for players outside a browser: they have an app icon instead.
+ */
+export function useSiteFavicon(site: string | null): [string | null, () => void] {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [site]);
+  const fail = useCallback(() => setFailed(true), []);
+  return [site && !failed ? faviconUrl(site) : null, fail];
 }
 
 export const bytes = (n: number) => {
