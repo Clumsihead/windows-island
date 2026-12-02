@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Music2, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { api, Media } from "./api";
 import { mmss } from "./hooks";
-import { isBrowser, siteOf } from "./source";
+import { faviconUrl, isBrowser, siteOf } from "./source";
 
 type Tint = { h: number; s: number; sa: number };
 
@@ -264,8 +264,23 @@ function Buttons({ media, big }: { media: Media; big?: boolean }) {
   );
 }
 
-function Art({ art }: { art: string | null }) {
-  return <div className="mc-art">{art ? <img src={art} alt="" /> : <Music2 size={26} />}</div>;
+/** The artwork, with the site's favicon in the corner when a browser is playing one of its pages. */
+function Art({ media, art }: { media: Media; art: string | null }) {
+  const site = siteOf(media);
+  const [favFailed, setFavFailed] = useState(false);
+  useEffect(() => setFavFailed(false), [site]);
+  const fav = site && !favFailed ? faviconUrl(site) : null;
+  const fail = () => setFavFailed(true);
+  if (art) {
+    return (
+      <div className="mc-art">
+        <img src={art} alt="" />
+        {fav && <img className="mc-fav" src={fav} alt="" title={site ?? undefined} onError={fail} />}
+      </div>
+    );
+  }
+  // No artwork: the site's favicon is still better than a bare note, and it names where it plays from.
+  return <div className="mc-art">{fav ? <img className="ico" src={fav} alt="" onError={fail} /> : <Music2 size={26} />}</div>;
 }
 
 function Text({ media }: { media: Media }) {
@@ -295,7 +310,7 @@ export default function MediaCard({
     return (
       <div className="mcard peek" style={tint}>
         <div className="mc-row">
-          <Art art={art} />
+          <Art media={media} art={art} />
           <Text media={media} />
         </div>
         <WaveProgress media={media} />
@@ -307,7 +322,7 @@ export default function MediaCard({
     <div className="mcard wide" style={tint}>
       {device && <div className="mc-device">{device}</div>}
       <div className="mc-row">
-        <Art art={art} />
+        <Art media={media} art={art} />
         <Text media={media} />
         <Buttons media={media} big />
       </div>

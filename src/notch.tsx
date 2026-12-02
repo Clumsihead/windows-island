@@ -70,8 +70,10 @@ function LevelBars({ active }: { active: boolean }) {
 }
 
 /**
- * The icon of what is playing. For a browser that is the website's favicon with the browser's icon as a
- * small badge; for other apps it is the app's icon. Falls back to the album art, then a note.
+ * The picture of what is playing. A browser plays whatever page is on screen, so the artwork (a video's
+ * poster, an album cover) says more than the browser's own icon: it becomes the picture, with the site's
+ * favicon in the corner. Without artwork the favicon, or failing that the browser's icon, stands in.
+ * Apps outside a browser keep their icon, falling back to the artwork and then a note.
  */
 function SourceIcon({ media, art }: { media: Media; art: string | null }) {
   const [exe, setExe] = useState<string | null>(null);
@@ -84,21 +86,30 @@ function SourceIcon({ media, art }: { media: Media; art: string | null }) {
     };
   }, [media.available, media.app]);
   const icon = useIcons([exe], 48)(exe);
-  const src = icon ?? art;
   const site = siteOf(media);
   const [favFailed, setFavFailed] = useState(false);
   useEffect(() => setFavFailed(false), [site]);
-  if (site && !favFailed) {
+  const fav = site && !favFailed ? faviconUrl(site) : null;
+  const browser = isBrowser(media.app);
+  // The artwork (an album cover, a video's poster) identifies what is playing far better than the
+  // player's logo, so it is the picture for every player; the player (or the site, in a browser) is
+  // the small badge. Without artwork the player's icon stands in.
+  const main = art ?? fav ?? icon;
+  const badge = art ? fav ?? icon : null;
+  if (!main) {
     return (
-      <span className="src site" title={`${site} · ${media.app}`}>
-        <img className="fav" src={faviconUrl(site)} alt="" onError={() => setFavFailed(true)} />
-        {src && <img className="badge" src={src} alt="" />}
+      <span className="src" title={media.app || undefined}>
+        <Music2 size={14} />
       </span>
     );
   }
   return (
-    <span className="src" title={[site ?? (isBrowser(media.app) ? media.artist : ""), media.app].filter(Boolean).join(" · ") || undefined}>
-      {src ? <img src={src} alt="" /> : <Music2 size={14} />}
+    <span
+      className={`src ${main === art ? "art" : ""} ${badge ? "has-badge" : ""}`}
+      title={[site ?? (browser ? media.artist : ""), media.app].filter(Boolean).join(" · ") || undefined}
+    >
+      <img className="main" src={main} alt="" onError={() => main === fav && setFavFailed(true)} />
+      {badge && <img className="badge" src={badge} alt="" />}
     </span>
   );
 }

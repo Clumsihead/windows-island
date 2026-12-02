@@ -114,11 +114,11 @@ small { font-size: 12.5px; color: var(--muted); }
 /* level bars: round dots at rest, bars that follow the audio while something plays */
 .lvl { --eqc: #ff5a1f; display: flex; align-items: center; gap: 3px; height: 20px; }
 .lvl i { width: 4px; height: 4px; border-radius: 2px; background: var(--eqc); transition: height 90ms linear; }
-.src { width: 24px; height: 24px; border-radius: 7px; overflow: hidden; display: grid; place-items: center; color: var(--olive); flex: none; }
-.src img { width: 100%; height: 100%; object-fit: contain; }
-.src.site { position: relative; overflow: visible; }
-.src.site .fav { border-radius: 7px; }
-.src.site .badge { position: absolute; right: -4px; bottom: -4px; width: 12px; height: 12px; border-radius: 4px; box-shadow: 0 0 0 1.5px #000; }
+.src { position: relative; width: 24px; height: 24px; border-radius: 7px; overflow: hidden; display: grid; place-items: center; color: var(--olive); flex: none; }
+.src img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
+.src.art img.main { object-fit: cover; } /* artwork fills the square; a favicon keeps its shape */
+.src.art, .src.has-badge { overflow: visible; } /* room for the corner badge */
+.src .badge { position: absolute; right: -4px; bottom: -4px; width: 12px; height: 12px; border-radius: 4px; object-fit: contain; box-shadow: 0 0 0 1.5px #000; }
 .udot { position: absolute; top: 6px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--olive); box-shadow: 0 0 8px var(--olive); }
 
 .v-peek { width: 470px; height: 196px; cursor: pointer; }
@@ -207,6 +207,9 @@ small { font-size: 12.5px; color: var(--muted); }
 .mc-row { display: flex; align-items: center; gap: 16px; }
 .mc-art { width: 52px; height: 52px; border-radius: 13px; overflow: hidden; flex: none; display: grid; place-items: center; background: hsl(var(--mc-h) calc(var(--mc-s) * 0.5) 22%); color: hsl(var(--mc-h) calc(var(--mc-s) * 0.6) 80%); }
 .mc-art img { width: 100%; height: 100%; object-fit: cover; }
+/* the site's favicon, in the artwork's corner or standing in for artwork that isn't there */
+.mc-art .mc-fav { position: absolute; right: 3px; bottom: 3px; width: 17px; height: 17px; border-radius: 5px; object-fit: contain; background: #0d0d0d; box-shadow: 0 0 0 1.5px #000000b0; }
+.mc-art img.ico { padding: 13px; object-fit: contain; }
 .mc-text { flex: 1; min-width: 0; }
 .mc-title { font-size: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.2px; }
 .mc-sub { font-size: 14px; color: hsl(var(--mc-h) calc(var(--mc-s) * 0.5) 74%); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
