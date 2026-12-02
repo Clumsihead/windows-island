@@ -4,11 +4,12 @@
  * panel prefers it over the hand-written CHANGELOG in changelog.ts.
  */
 export const RELEASE_NOTES: { version: string; items: string[] } = {
-  version: "0.5.3",
+  version: "0.5.4",
   items: [
-    "Make the weather card survive a rate-limited location lookup",
-    "Show a What's new panel once per version",
-    "Polish drag and drop, add a startup switch, drop night light",
-    "Add the Shelf, appearance settings, wallpaper reveal and updater",
+    "The notch shows the song's cover or the video's poster itself, with the player — or, in a browser, the site's favicon — in the corner",
+    "The level bars take their colour from the artwork, so they match the media card's glow instead of staying orange",
+    "Media cards carry the site's favicon, and a browser page with no artwork shows it instead of a bare note",
+    "Shelf: Delete, F2 and Ctrl+C work on the tiles again, removing something no longer paints a focus ring, and dropping files on the notch opens the island on the Shelf tab so you can confirm what landed",
+    "What's new now reaches people updating from an older version, instead of being taken for a fresh install and staying out of sight",
   ],
 };
