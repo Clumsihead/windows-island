@@ -4,9 +4,9 @@
  * panel prefers it over the hand-written CHANGELOG in changelog.ts.
  */
 export const RELEASE_NOTES: { version: string; items: string[] } = {
-  version: "0.5.6",
+  version: "0.5.7",
   items: [
-    "Add Neobrutalism and Skeuomorphism themes",
-    "Keep launch at login across updates",
+    "Keep the tuck state when the page misses the first event",
+    "Read saved settings before answering the island",
   ],
 };
