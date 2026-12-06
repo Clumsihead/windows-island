@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown } from "lucide-react";
 import {
-  api, onExpanded, onGoto, onSettings, onTucked, onUpdate, onUpdateProgress, onWheel,
+  api, onExpanded, onGoto, onSettings, onTucked as onTuckedEvent, onUpdate, onUpdateProgress, onWheel,
   EMPTY_MEDIA, Media, SizeKey, UpdateInfo,
 } from "./api";
 import { usePoll, useClock, useHour24, formatTime, mmss } from "./hooks";
@@ -128,11 +128,21 @@ export default function App() {
       .then((s) => {
         setExpanded(s.expanded);
         setHeld(s.held);
+        // The tuck is also pushed as an event, but the first one is decided during startup, before
+        // this page is listening: without reading it here the island could sit as a full notch over
+        // an app until the desktop state changed again.
+        setTucked(s.tucked);
         setStage(s.expanded && !s.held ? 0 : 2);
         setArmed(s.expanded && !s.held);
       })
       .catch(() => {});
-    const offT = onTucked(setTucked);
+    // A hidden or backgrounded page can miss events; ask again whenever it comes back.
+    const resync = () => {
+      if (document.visibilityState !== "visible") return;
+      api.getIsland().then((s) => setTucked(s.tucked)).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", resync);
+    const offT = onTuckedEvent(setTucked);
     const offA = onExpanded((v) => {
       setExpanded(v);
       if (!v) {
@@ -159,6 +169,7 @@ export default function App() {
       offA.then((f) => f());
       offB.then((f) => f());
       offT.then((f) => f());
+      document.removeEventListener("visibilitychange", resync);
     };
   }, []);
 
