@@ -10,12 +10,17 @@ import {
   MIN_OPACITY,
   hexToHsl,
   hslToHex,
+  accentFor,
   isDefaultAppearance,
   resetAppearance,
   setAppearance,
+  setTheme,
+  themeValues,
   useAppearance,
   type Hsl,
 } from "../appearance";
+import { THEMES, previewColors } from "../themes";
+import ThemeOptions from "./ThemeOptions";
 import type { TabProps } from "../App";
 
 const SIZES: { key: SizeKey; label: string }[] = [
@@ -280,7 +285,30 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
       </div>
 
       <div className="sgroup">
-        <h4>APPEARANCE</h4>
+        <h4>THEME</h4>
+        <div className="themegrid" role="radiogroup" aria-label="Theme">
+          {THEMES.map((t) => {
+            const [p1, p2, p3, p4] = previewColors(t.id, themeValues(look, t.id), { color: look.color, accent: accentFor(look.color) });
+            return (
+              <button key={t.id} className={`themecard${look.theme === t.id ? " on" : ""}`} role="radio"
+                aria-checked={look.theme === t.id} title={t.blurb} onClick={() => setTheme(t.id)}>
+                <span className={`tp tp-${t.id}`}
+                  style={{ ["--p1" as string]: p1, ["--p2" as string]: p2, ["--p3" as string]: p3, ["--p4" as string]: p4 } as CSSProperties}>
+                  <i /><i /><i />
+                </span>
+                <b>{t.name}</b>
+              </button>
+            );
+          })}
+        </div>
+        <div className="srow tight"><small>{THEMES.find((t) => t.id === look.theme)?.blurb}</small></div>
+      </div>
+
+      {look.theme !== "minimal" && <ThemeOptions id={look.theme} look={look} />}
+
+      {look.theme === "minimal" && (
+      <div className="sgroup">
+        <h4>MINIMAL</h4>
         <div className="srow">
           <div>
             Controls style
@@ -409,6 +437,7 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
           </div>
         )}
       </div>
+      )}
 
       <div className="sgroup">
         <h4>UPDATES</h4>

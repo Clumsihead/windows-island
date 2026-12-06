@@ -4,6 +4,7 @@ import "@fontsource/rubik/400.css";
 import "@fontsource/rubik/500.css";
 import "@fontsource/rubik/600.css";
 import "./styles.css";
+import "./themes.css";
 import App from "./App";
 import WallpaperReveal from "./WallpaperReveal";
 import ShelfDrop from "./ShelfDrop";

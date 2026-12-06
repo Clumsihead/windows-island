@@ -72,7 +72,7 @@ Nine tabs:
 - **Wallpaper** — pick from recent pictures, the Windows wallpapers or a folder of your own. The
   change plays a short reveal animation unless *reduce motion* is on.
 - **Power** — lock, sleep, restart and shut down. Everything but lock asks for a second click.
-- **Settings** — island size, clock format, visibility, full-screen behaviour, start with Windows,
+- **Settings** — theme (see below), island size, clock format, visibility, full-screen behaviour, start with Windows,
   appearance
   (classic or filled tiles, colour swatches, hue/intensity/brightness, transparency, text colour on
   filled tiles), update checks, and a list of the shortcuts.
@@ -90,6 +90,16 @@ Everything stays on your PC, in `%APPDATA%\in.clumsihead.windowsisland`:
 Appearance and a few view preferences are kept in the webview's local storage instead.
 
 ## Uninstall
+
+## Themes
+
+Settings → *Theme* switches between three looks. Each theme remembers its own colours.
+
+- **Minimal** — the original dark, rounded look (island colour, transparency, Controls style).
+- **Neobrutalism** — flat colour blocks, thick outlines, hard offset shadows. Colours: surface, accent, pop, outline; sliders: outline width, shadow offset, roundness.
+- **Skeuomorphism** — brushed/grained material, recessed wells, glossy buttons, glowing LEDs. Colours: material, LED; sliders: depth, gloss, texture.
+
+Every non-Minimal theme also has ready-made palettes and a text colour choice (Auto picks light or dark so it stays readable). The theme engine is `src/themes.ts` (options and colour maths) and `src/themes.css` (drawing).
 
 Use *Settings, Apps*, or the uninstaller in the install folder. It also removes the launch-at-login
 entry. The folder above is left behind; delete it if you want the settings gone too.

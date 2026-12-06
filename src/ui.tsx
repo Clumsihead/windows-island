@@ -63,10 +63,10 @@ export function PillSlider({
   const v = Math.max(0, Math.min(100, Math.round(value)));
   return (
     <label
-      className={`bslider ${disabled ? "disabled" : ""} ${v < 14 ? "lo" : ""} ${v > 84 ? "hi" : ""}`}
+      className={`bslider ${disabled ? "disabled" : ""} ${v < 14 ? "lo" : ""} ${v > 84 ? "hi" : ""} ${v < 5 ? "zero" : ""} ${v > 94 ? "max" : ""}`}
       title={hint}
       onPointerDown={onDragStart}
-      style={{ ["--v" as string]: `${v}%` } as CSSProperties}
+      style={{ ["--v" as string]: `${v}%`, ["--vn" as string]: v } as CSSProperties}
     >
       <span className="bs-ico">{icon}</span>
       <span className="bs-fill" aria-hidden />

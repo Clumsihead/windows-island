@@ -1,0 +1,368 @@
+/* ============================================================================================
+   Themes. "Minimal" is styles.css and is never touched here: every rule below needs <html data-theme="…">,
+   which appearance.ts only sets for the other two. The colours and sliders come in as CSS variables
+   computed by themes.ts (--bg, --card, --fg, --accent, --ink, --b1 …); this file only draws.
+   ============================================================================================ */
+
+/* ---------- Settings: the theme picker (drawn the same in every theme) ---------- */
+.themegrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 6px 10px 8px; }
+.themecard { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 10px; border-radius: 18px; background: var(--card3); text-align: left; border: 2px solid transparent; transition: border-color 160ms, transform 160ms var(--ease); min-width: 0; }
+.themecard:hover { transform: translateY(-1px); }
+.themecard.on { border-color: var(--olive); }
+.themecard b { font-size: 13px; font-weight: 500; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp { position: relative; display: block; height: 64px; border-radius: 12px; overflow: hidden; background: var(--p1); }
+.tp i { position: absolute; display: block; }
+.tp i:nth-child(1) { left: 8px; top: 8px; width: 44%; height: 24px; }
+.tp i:nth-child(2) { left: 8px; bottom: 8px; width: calc(100% - 16px); height: 10px; }
+.tp i:nth-child(3) { right: 8px; top: 8px; width: 24px; height: 24px; }
+/* minimal */
+.tp-minimal i:nth-child(1) { background: var(--p3); border-radius: 9px; }
+.tp-minimal i:nth-child(2) { background: linear-gradient(90deg, var(--p2) 55%, var(--p4) 55%); border-radius: 99px; }
+.tp-minimal i:nth-child(3) { background: var(--p2); border-radius: 50%; }
+/* neobrutalism */
+.tp-neobrutalism { border-radius: 6px; box-shadow: inset 0 0 0 2px var(--p4); }
+.tp-neobrutalism i { border: 2px solid var(--p4); box-shadow: 2px 2px 0 var(--p4); }
+.tp-neobrutalism i:nth-child(1) { background: var(--p2); border-radius: 4px; left: 10px; top: 10px; }
+.tp-neobrutalism i:nth-child(2) { background: var(--p3); border-radius: 4px; left: 10px; width: calc(100% - 24px); bottom: 10px; }
+.tp-neobrutalism i:nth-child(3) { background: #fff; border-radius: 4px; right: 12px; top: 10px; }
+/* skeuomorphism */
+.tp-skeuomorphism { background: linear-gradient(180deg, var(--p3), var(--p1) 40%, var(--p4)); box-shadow: inset 0 1px 0 #ffffff55, inset 0 -2px 4px #0006; }
+.tp-skeuomorphism i:nth-child(1) { background: linear-gradient(180deg, #ffffff30, #0000 50%), var(--p3); border-radius: 8px; box-shadow: inset 0 1px 0 #ffffff66, 0 2px 3px #0008; }
+.tp-skeuomorphism i:nth-child(2) { background: linear-gradient(90deg, var(--p2) 55%, #0004 55%); border-radius: 99px; box-shadow: inset 0 2px 3px #000a, 0 1px 0 #ffffff30; }
+.tp-skeuomorphism i:nth-child(3) { background: radial-gradient(circle at 35% 30%, #fff9, #0000 45%), var(--p2); border-radius: 50%; box-shadow: 0 0 10px var(--p2), inset 0 -2px 3px #0005; }
+
+/* theme options: palettes, colour pickers */
+.presets-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.palette { display: flex; align-items: center; gap: 7px; padding: 5px 12px 5px 6px; border-radius: 999px; background: var(--card3); font-size: 13px; border: 2px solid transparent; }
+.palette:hover { background: var(--tile2); }
+.palette.on { border-color: var(--olive); }
+.palette .dots { display: flex; }
+.palette .dots i { width: 16px; height: 16px; border-radius: 50%; margin-right: -5px; box-shadow: 0 0 0 1.5px var(--card3); }
+.palette .dots i:last-child { margin-right: 4px; }
+.colorpicks { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+.cpick { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.cpick input { width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.cpick input::-webkit-color-swatch-wrapper { padding: 0; }
+.cpick input::-webkit-color-swatch { border: 3px solid #ffffff40; border-radius: 50%; }
+.cpick:hover input::-webkit-color-swatch { border-color: #ffffff80; }
+
+/* ============================================================================================
+   Shared by every non-Minimal theme: recolour the places styles.css hard-codes a light-on-dark
+   colour. :where() keeps each rule at the specificity of the rule it replaces, so the states
+   (.on, :hover …) that styles.css already defines keep working.
+   ============================================================================================ */
+:where([data-theme]) .qtile-text b, :where([data-theme]) .bs-ico, :where([data-theme]) .bs-val { color: var(--fg); }
+:where([data-theme]) .bs-tick { background: var(--fg); }
+:where([data-theme]) .qtile-text small, :where([data-theme]) .qtile-more, :where([data-theme]) .qtile-ico, :where([data-theme]) .aact-hint { color: var(--fg-dim); }
+:where([data-theme]) .qtile-more { border-left-color: var(--line); }
+:where([data-theme]) .chip { color: var(--fg-dim); }
+:where([data-theme]) .tab { color: var(--fg-dim); }
+:where([data-theme]) .tab:hover { color: var(--fg); }
+:where([data-theme]) .tab.on { color: var(--on-olive); }
+:where([data-theme]) .tabs .tabpill { background: var(--olive); }
+:where([data-theme]) .filters button, :where([data-theme]) .presets button, :where([data-theme]) .seg button, :where([data-theme]) .keys,
+:where([data-theme]) .shelf-crumbs button, :where([data-theme]) .tile-ico .letter { color: var(--fg); }
+:where([data-theme]) .filters button.on, :where([data-theme]) .seg button.on { color: var(--on-olive); }
+:where([data-theme]) .icon-btn { color: var(--fg); }
+:where([data-theme]) .shelf-explorer { color: var(--fg) !important; }
+:where([data-theme]) .peek-more { color: var(--fg); background: var(--veil); }
+:where([data-theme]) .peek-more:hover { background: var(--veil2); }
+:where([data-theme]) .seg button:hover, :where([data-theme]) .crow:hover, :where([data-theme]) .gear-menu button:hover,
+:where([data-theme]) .prow.clickable:hover, :where([data-theme]) .todo:hover, :where([data-theme]) .shelf-nav:hover,
+:where([data-theme]) .tree-row:hover, :where([data-theme]) .tile:hover, :where([data-theme]) .shelf-add:hover,
+:where([data-theme]) .icon-btn:hover, :where([data-theme]) .nudge-x:hover, :where([data-theme]) .astar:hover,
+:where([data-theme]) .shelf-crumbs button:hover { background: var(--veil); }
+:where([data-theme]) .tree-caret:hover, :where([data-theme]) .shelf-x:hover { background: var(--veil2); }
+:where([data-theme]) .srow + .srow, :where([data-theme]) .cpreview dl { border-color: var(--line); }
+:where([data-theme]) .shelf-side { border-right-color: var(--line); }
+:where([data-theme]) .ring-track { stroke: var(--veil2); }
+:where([data-theme]) .arow-bar { background: var(--veil2); }
+:where([data-theme]) .cprev-main { background: var(--veil); }
+:where([data-theme]) .prow.sel { background: var(--sel-bg); }
+:where([data-theme]) .todo-list, :where([data-theme]) .clist, :where([data-theme]) .alist, :where([data-theme]) .pcol,
+:where([data-theme]) .shelf-grid, :where([data-theme]) .shelf-side, :where([data-theme]) .settings { scrollbar-color: var(--veil2) transparent; }
+/* Accent used as TEXT or an icon colour has to read on the card, which the raw accent may not. */
+:where([data-theme]) .src, :where([data-theme]) .swap, :where([data-theme]) .arow-ico, :where([data-theme]) .aico, :where([data-theme]) .astar.on,
+:where([data-theme]) .cthumb, :where([data-theme]) .cpin, :where([data-theme]) .sec button, :where([data-theme]) .gear > button,
+:where([data-theme]) .prow-act, :where([data-theme]) .shelf-add, :where([data-theme]) .tile-pin, :where([data-theme]) .wnver { color: var(--link); }
+:where([data-theme]) .prow-act.dim { color: var(--muted); }
+:where([data-theme]) .shelf-filters .tabpill { background: var(--olive); }
+/* Pop-ups must stay readable when the card colour is see-through. */
+:where([data-theme]) .toast, :where([data-theme]) .nudge, :where([data-theme]) .gear-menu { background: var(--solid); color: var(--fg); }
+:where([data-theme]) .nudge { box-shadow: 0 10px 34px #0008, 0 0 0 1px var(--line); }
+/* The icon and number on the volume / brightness bars sit on small plates, so they read over the fill too. */
+:where([data-theme]) .bs-ico { width: 36px; height: 32px; border-radius: 11px; background: color-mix(in srgb, var(--solid) 88%, transparent); }
+:where([data-theme]) .bs-val { width: 58px; padding: 3px 0; text-align: center; border-radius: 11px; background: color-mix(in srgb, var(--solid) 88%, transparent); }
+:where([data-theme]) .bs-tick { z-index: 0; }
+/* Media card: text follows the theme, the controls use the accent. */
+:where([data-theme]) .mcard { color: var(--fg); }
+:where([data-theme]) .mc-device, :where([data-theme]) .mc-sub, :where([data-theme]) .wp { color: var(--fg-dim); }
+:where([data-theme]) .mc-side { background: var(--veil2); color: var(--fg); }
+:where([data-theme]) .mc-side:hover { background: var(--line); }
+:where([data-theme]) .mcard .mc-play { background: var(--olive); color: var(--on-olive); }
+:where([data-theme]) .mcard.peek .mc-play { background: var(--olive); color: var(--on-olive); }
+:where([data-theme]) .wp-rest { background: var(--veil2); }
+:where([data-theme]) .wp-fill { stroke: var(--link); }
+:where([data-theme]) .wp-dot { background: var(--link); }
+:where([data-theme]) .wp.dragging .wp-t:first-child { color: var(--link); }
+/* The small hover card is a glow of the artwork's colour; on a light theme it must be a light glow. */
+:where([data-theme]) .mcard.peek { background: radial-gradient(104% 90% at 36% 112%, hsl(var(--mc-h) var(--mc-s) calc(28% + var(--lit, 0) * 36%) / 0.75) 0%, hsl(var(--mc-h) var(--mc-s) calc(28% + var(--lit, 0) * 36%) / 0.4) 45%, hsl(var(--mc-h) var(--mc-s) 28% / 0) 100%); }
+:where([data-theme]) .mcard.wide { background: var(--card); }
+:where([data-theme]) .mc-art { background: var(--card3); color: var(--fg); }
+
+/* Background art (blobs, grain, orbs) is painted on the island's masked .shape, NOT on .body, so it also
+   fills the concave "ears" at the top corners and the corners blend into the screen edge. Only the rim /
+   border overlay lives on .body. */
+:root[data-theme] .shape::before, :root[data-theme] .shape::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+:root[data-theme] .body::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; z-index: 50; }
+/* The rim / edge light fades in below the ear height, so its vertical sides never start as a hard line right where
+   the ear meets the body. (Neobrutalism has no ears, so its outline runs the full height.) */
+:root[data-theme] .body::after { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 34px); mask-image: linear-gradient(180deg, transparent 0, #000 34px); }
+:root[data-theme="neobrutalism"] .body::after { -webkit-mask-image: none; mask-image: none; }
+
+/* ============================================================================================
+   NEOBRUTALISM: flat colour, thick outlines, hard offset shadows, small radii, buttons that press in
+   ============================================================================================ */
+:root[data-theme="neobrutalism"] {
+  --rl: calc(26px * var(--tr));
+  --rm: calc(16px * var(--tr));
+  --rs: calc(9px * var(--tr));
+  --sh: var(--ts);
+  --sh2: calc(var(--ts) * 0.6);
+  --bw2: max(2px, calc(var(--tb) * 0.66));
+}
+:root[data-theme="neobrutalism"] .island { --r: calc(10px + 14px * var(--tr)); } /* outlined box: no concave ears, so the outline runs clean up to the screen edge */
+/* One crisp block against the screen edge: the top corners are square and flush, with no ear fillets and no
+   ear-wide strips of surface beside the outline. The spring writes --ear inline on the island (Minimal's ears),
+   and the mask in styles.css is built from it, so this theme paints its surface with a plain bottom radius
+   instead of the masked ear shape — whatever --ear happens to be. */
+:root[data-theme="neobrutalism"] .shape {
+  left: 0; right: 0;
+  -webkit-mask: none; mask: none;
+  border-radius: 0 0 var(--r) var(--r);
+}
+:root[data-theme="neobrutalism"] .island::before { box-shadow: var(--sh) var(--sh) 0 var(--ink); clip-path: none; }
+:root[data-theme="neobrutalism"] .island.is-tucked::before { box-shadow: var(--sh2) var(--sh2) 0 var(--ink); }
+:root[data-theme="neobrutalism"] .body::after { border: var(--tb) solid var(--ink); border-top: 0; }
+:root[data-theme="neobrutalism"] .settings { padding: 2px calc(var(--ts) + 4px) calc(var(--ts) + 2px) 2px; }
+
+/* big blocks */
+:root[data-theme="neobrutalism"] :is(.card, .gauge, .mini, .sgroup, .cpanel, .cpreview, .searchbar, .ptile, .round-btn, .qtile, .bslider, .mcard.wide, .themecard) {
+  border: var(--tb) solid var(--ink); box-shadow: var(--sh) var(--sh) 0 var(--ink);
+}
+:root[data-theme="neobrutalism"] :is(.card, .gauge, .sgroup, .cpanel, .cpreview, .ptile, .qtile, .bslider, .mcard.wide) { border-radius: var(--rl); }
+:root[data-theme="neobrutalism"] :is(.mini, .searchbar, .round-btn, .themecard) { border-radius: var(--rm); }
+:root[data-theme="neobrutalism"] .round-btn { border-radius: 50%; }
+/* small blocks */
+:root[data-theme="neobrutalism"] :is(.pillbtn, .olive-btn, .update-btn, .chip, .gear-menu, .toast, .nudge, .todo-input, .snip-form input, .pw-row, .agenda, .timer-inputs label, .presets button, .timer-btns button, .palette, .keys kbd, .srow kbd) {
+  border: var(--bw2) solid var(--ink); box-shadow: var(--sh2) var(--sh2) 0 var(--ink);
+}
+:root[data-theme="neobrutalism"] :is(.pillbtn, .olive-btn, .update-btn, .todo-input, .snip-form input, .pw-row, .agenda, .timer-inputs label, .presets button, .timer-btns button, .gear-menu, .toast, .nudge, .chip) { border-radius: var(--rm); }
+:root[data-theme="neobrutalism"] :is(.todo-input button, .snip-form button) { border-radius: var(--rs); border: var(--bw2) solid var(--ink); }
+:root[data-theme="neobrutalism"] .nudge-x { border-radius: var(--rs); }
+:root[data-theme="neobrutalism"] .presets button.on { background: var(--pop); color: var(--on-pop); }
+:root[data-theme="neobrutalism"] .timer-btns .orange { background: var(--pop); color: var(--on-pop); }
+:root[data-theme="neobrutalism"] .timer-btns .grey { background: var(--card); }
+:root[data-theme="neobrutalism"] .palette.on, :root[data-theme="neobrutalism"] .themecard.on { background: var(--accent); color: var(--on-olive); }
+:root[data-theme="neobrutalism"] .palette .dots i { box-shadow: 0 0 0 1.5px var(--ink); }
+:root[data-theme="neobrutalism"] .tp-neobrutalism { box-shadow: inset 0 0 0 2px var(--p4); }
+:root[data-theme="neobrutalism"] .themecard { background: var(--card); }
+:root[data-theme="neobrutalism"] .themecard .tp { border: 2px solid var(--ink); }
+
+/* press: a lift on hover, the shadow collapses on click */
+:root[data-theme="neobrutalism"] :is(.qtile, .ptile, .pillbtn, .olive-btn, .update-btn, .round-btn, .card.clockcard, .card.weather, .themecard, .palette, .timer-btns button, .presets button) {
+  transition: transform 90ms ease, box-shadow 90ms ease, background 120ms;
+}
+:root[data-theme="neobrutalism"] :is(.qtile, .ptile, .pillbtn, .olive-btn, .update-btn, .round-btn, .card.clockcard, .card.weather, .themecard, .palette, .timer-btns button, .presets button):hover:not(:disabled) {
+  transform: translate(-1px, -1px); box-shadow: calc(var(--sh) + 1px) calc(var(--sh) + 1px) 0 var(--ink);
+}
+:root[data-theme="neobrutalism"] :is(.qtile, .ptile, .pillbtn, .olive-btn, .update-btn, .round-btn, .card.clockcard, .card.weather, .themecard, .palette, .timer-btns button, .presets button):active:not(:disabled) {
+  transform: translate(var(--sh2), var(--sh2)); box-shadow: 0 0 0 var(--ink);
+}
+:root[data-theme="neobrutalism"] .ptile:hover { border-radius: var(--rl); } /* the base style morphs the corners; here the block just lifts */
+
+/* controls */
+:root[data-theme="neobrutalism"] .qtile.on { background: var(--accent); color: var(--on-olive); }
+:root[data-theme="neobrutalism"] .qtile.on:hover { background: var(--accent); }
+:root[data-theme="neobrutalism"] .qtile-ico { border: var(--bw2) solid var(--ink); border-radius: var(--rm); background: var(--card3); color: var(--fg); }
+:root[data-theme="neobrutalism"] .qtile.on .qtile-ico { background: var(--pop); color: var(--on-pop); }
+:root[data-theme="neobrutalism"] .qtile.on .qtile-text b { color: var(--on-olive); }
+:root[data-theme="neobrutalism"] .qtile.on .qtile-text small, :root[data-theme="neobrutalism"] .qtile.on .qtile-more { color: color-mix(in srgb, var(--on-olive) 78%, transparent); }
+:root[data-theme="neobrutalism"] .qtile-text b { font-weight: 600; }
+:root[data-theme="neobrutalism"] .qtile-more { border-left: var(--tb) solid var(--ink); }
+:root[data-theme="neobrutalism"] .bs-fill { background: var(--accent); border-radius: 0; border-right: var(--tb) solid var(--ink); }
+:root[data-theme="neobrutalism"] .bs-tick { display: none; }
+:root[data-theme="neobrutalism"] :is(.bs-ico, .bs-val) { background: var(--card); border: var(--bw2) solid var(--ink); border-radius: var(--rs); color: var(--fg); font-weight: 600; }
+:root[data-theme="neobrutalism"] .bslider { padding: 0 14px 0 14px; }
+
+/* tabs and chips: the active one is a solid block */
+:root[data-theme="neobrutalism"] .tab { font-weight: 600; }
+:root[data-theme="neobrutalism"] .tabs .tabpill { border: var(--bw2) solid var(--ink); box-shadow: var(--sh2) var(--sh2) 0 var(--ink); border-radius: var(--rm); }
+:root[data-theme="neobrutalism"] .shelf-filters .tabpill { border: var(--bw2) solid var(--ink); border-radius: var(--rm); background: var(--pop); }
+:root[data-theme="neobrutalism"] .shelf-filters button.on { color: var(--on-pop); }
+:root[data-theme="neobrutalism"] .seg button { border: var(--bw2) solid transparent; border-radius: var(--rm); font-weight: 600; }
+:root[data-theme="neobrutalism"] .seg button.on { border-color: var(--ink); box-shadow: var(--sh2) var(--sh2) 0 var(--ink); }
+:root[data-theme="neobrutalism"] .filters button { border: var(--bw2) solid transparent; border-radius: var(--rm); }
+:root[data-theme="neobrutalism"] .filters button.on { border-color: var(--ink); box-shadow: var(--sh2) var(--sh2) 0 var(--ink); }
+:root[data-theme="neobrutalism"] .pillbtn.on { background: var(--accent); color: var(--on-olive); }
+
+/* rows that get selected */
+:root[data-theme="neobrutalism"] :is(.crow.sel, .tile.sel, .tree-row.on, .shelf-nav.on, .prow.sel) { background: var(--sel-bg); box-shadow: inset 0 0 0 var(--bw2) var(--ink); }
+:root[data-theme="neobrutalism"] .selpill { background: var(--sel-bg); border-radius: var(--rm); box-shadow: inset 0 0 0 var(--bw2) var(--ink); }
+:root[data-theme="neobrutalism"] .prow-ico, :root[data-theme="neobrutalism"] .aico, :root[data-theme="neobrutalism"] .cthumb, :root[data-theme="neobrutalism"] .arow-ico { border: 2px solid var(--ink); }
+:root[data-theme="neobrutalism"] .prow.sel .prow-ico { background: var(--accent); color: var(--on-olive); }
+:root[data-theme="neobrutalism"] .wd span.now { border: var(--bw2) solid var(--ink); box-shadow: var(--sh2) var(--sh2) 0 var(--ink); font-weight: 600; }
+:root[data-theme="neobrutalism"] .check { border-color: var(--ink); border-width: var(--bw2); }
+:root[data-theme="neobrutalism"] .todo.done .check { background: var(--accent); }
+:root[data-theme="neobrutalism"] .swatch, :root[data-theme="neobrutalism"] .cpick input::-webkit-color-swatch { border-color: var(--ink); }
+:root[data-theme="neobrutalism"] .rng { height: 14px; border: var(--bw2) solid var(--ink); background: var(--card); }
+:root[data-theme="neobrutalism"] .rng::-webkit-slider-thumb { border-radius: var(--rs); width: 22px; height: 26px; background: var(--accent); border: var(--bw2) solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+:root[data-theme="neobrutalism"] .tdot, :root[data-theme="neobrutalism"] .udot { box-shadow: none; outline: 2px solid var(--ink); }
+:root[data-theme="neobrutalism"] .update-btn, :root[data-theme="neobrutalism"] .olive-btn { font-weight: 600; }
+
+/* media card: a flat pop-colour block */
+:root[data-theme="neobrutalism"] .mcard { background: var(--pop); color: var(--on-pop); }
+:root[data-theme="neobrutalism"] .mcard :is(.mc-device, .mc-sub, .wp) { color: color-mix(in srgb, var(--on-pop) 78%, transparent); }
+:root[data-theme="neobrutalism"] .mcard.peek { background: var(--pop); }
+/* The hover (peek) card is a solid --pop block here, so the island's own colour (the concave ears at the top and the
+   rounded corners) takes the card's colour while it is showing, instead of staying the cream surface. */
+:root[data-theme="neobrutalism"] .island.is-peek .shape { background: var(--pop); }
+:root[data-theme="neobrutalism"] .mcard .mc-art { background: var(--card); border: 2px solid var(--ink); color: var(--fg); }
+:root[data-theme="neobrutalism"] .mcard .mc-side { background: var(--card); color: var(--fg); border: 2px solid var(--ink); }
+:root[data-theme="neobrutalism"] .mcard .mc-play, :root[data-theme="neobrutalism"] .mcard.peek .mc-play { background: var(--accent); color: var(--on-olive); border: var(--bw2) solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+:root[data-theme="neobrutalism"] .mcard .wp-fill { stroke: var(--on-pop); }
+:root[data-theme="neobrutalism"] .mcard .wp-dot { background: var(--on-pop); }
+:root[data-theme="neobrutalism"] .mcard .wp-rest { background: color-mix(in srgb, var(--on-pop) 28%, transparent); }
+:root[data-theme="neobrutalism"] .mcard .wp.dragging .wp-t:first-child { color: var(--on-pop); }
+
+/* the What's new window */
+:root[data-theme="neobrutalism"] .wncard { background: var(--bg); border: var(--tb) solid var(--ink); box-shadow: var(--sh) var(--sh) 0 var(--ink); border-radius: var(--rl); }
+:root[data-theme="neobrutalism"] .wnbadge { background: var(--accent); color: var(--on-olive); box-shadow: 2px 2px 0 var(--ink); border: var(--bw2) solid var(--ink); }
+:root[data-theme="neobrutalism"] .wnbadge svg { fill: none; filter: none; animation: none; }
+:root[data-theme="neobrutalism"] .wnok { border: var(--bw2) solid var(--ink); box-shadow: var(--sh2) var(--sh2) 0 var(--ink); border-radius: var(--rm); }
+
+/* ============================================================================================
+   SKEUOMORPHISM: brushed / grained material, recessed wells, raised glossy buttons, glowing LEDs
+   ============================================================================================ */
+:root[data-theme="skeuomorphism"] {
+  --hi: rgba(255, 255, 255, calc(0.1 + 0.4 * var(--gl)));       /* top edge catch-light */
+  --drop: rgba(0, 0, 0, calc(0.18 + 0.5 * var(--sd)));            /* shadow under a raised part */
+  --deep: rgba(0, 0, 0, calc(0.2 + 0.5 * var(--sd)));             /* inner shadow of a well */
+  --grain-svg: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+:root[data-theme="skeuomorphism"] .shape { background: linear-gradient(180deg, var(--m-hi) 0%, var(--bg) 24%, var(--bg) 62%, var(--m-lo) 100%); }
+:root[data-theme="skeuomorphism"] .island::before { box-shadow: 0 calc(12px + 20px * var(--sd)) calc(28px + 44px * var(--sd)) -14px rgba(0, 0, 0, 0.78); }
+:root[data-theme="skeuomorphism"] .shape::before {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, calc(0.07 * var(--gr))) 0 1px, rgba(0, 0, 0, calc(0.07 * var(--gr))) 1px 2px),
+    var(--grain-svg);
+  background-size: auto, 180px 180px;
+  mix-blend-mode: overlay; opacity: calc(0.15 + 0.85 * var(--gr));
+}
+:root[data-theme="skeuomorphism"] .body::after {
+  box-shadow:
+    inset 0 1px 0 var(--hi),
+    inset 1px 0 0 rgba(255, 255, 255, 0.1), inset -1px 0 0 rgba(0, 0, 0, 0.35),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    inset 0 -14px 22px -10px rgba(0, 0, 0, calc(0.55 * var(--sd)));
+}
+
+/* wells (cut into the surface) */
+:root[data-theme="skeuomorphism"] :is(.card, .gauge, .mini, .sgroup, .cpanel, .cpreview, .searchbar, .mcard.wide, .bslider, .timer-inputs label, .pw-row, .todo-input, .snip-form input, .agenda, .cprev-main, .themecard) {
+  box-shadow: inset 0 2px 6px var(--deep), inset 0 0 0 1px rgba(0, 0, 0, 0.18), 0 1px 0 rgba(255, 255, 255, calc(0.04 + 0.16 * var(--gl)));
+}
+:root[data-theme="skeuomorphism"] .agenda, :root[data-theme="skeuomorphism"] .timer-inputs label { background: color-mix(in srgb, var(--card) 70%, black); }
+:root[data-theme="skeuomorphism"] .themecard.on { box-shadow: inset 0 2px 6px var(--deep), 0 0 0 2px var(--olive), 0 0 14px color-mix(in srgb, var(--olive) 50%, transparent); border-color: transparent; }
+
+/* raised, glossy parts */
+:root[data-theme="skeuomorphism"] :is(.qtile, .ptile, .round-btn, .pillbtn, .presets button, .timer-btns .grey, .palette, .mc-side, .chip, .gear-menu, .toast, .nudge) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, calc(0.04 + 0.2 * var(--gl))) 0%, rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, calc(0.22 * var(--sd))) 100%);
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 -2px 3px rgba(0, 0, 0, calc(0.4 * var(--sd))), 0 1px 0 rgba(0, 0, 0, 0.55), 0 calc(2px + 5px * var(--sd)) calc(4px + 9px * var(--sd)) var(--drop);
+}
+:root[data-theme="skeuomorphism"] :is(.qtile, .ptile, .round-btn, .pillbtn, .presets button, .timer-btns button, .palette):active:not(:disabled) {
+  transform: translateY(1px); box-shadow: inset 0 3px 7px var(--deep), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="skeuomorphism"] .qtile { transition: background 200ms, transform 80ms, box-shadow 120ms; }
+/* lit: accent-filled glossy parts */
+:root[data-theme="skeuomorphism"] :is(.olive-btn, .update-btn, .pillbtn.on, .seg button.on, .filters button.on, .wd span.now, .todo-input button, .snip-form button, .mcard .mc-play, .timer-btns .orange, .presets button.on, .palette.on, .tabs .tabpill, .shelf-filters .tabpill) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, calc(0.55 * var(--gl))) 0%, rgba(255, 255, 255, calc(0.12 * var(--gl))) 48%, rgba(0, 0, 0, calc(0.2 * var(--sd))) 100%);
+  background-color: var(--olive); color: var(--on-olive);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.3 + 0.5 * var(--gl))), inset 0 -2px 3px rgba(0, 0, 0, calc(0.35 * var(--sd))), 0 1px 0 rgba(0, 0, 0, 0.5), 0 0 14px color-mix(in srgb, var(--olive) 38%, transparent), 0 calc(2px + 4px * var(--sd)) calc(4px + 8px * var(--sd)) var(--drop);
+}
+:root[data-theme="skeuomorphism"] .tab.on { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
+:root[data-theme="skeuomorphism"] .qtile-text b { text-shadow: 0 1px 0 rgba(0, 0, 0, calc(0.3 * var(--sd))); }
+:root[data-theme="skeuomorphism"] .qtile.on { box-shadow: inset 0 3px 8px var(--deep), 0 1px 0 rgba(255, 255, 255, 0.1); }
+:root[data-theme="skeuomorphism"] .qtile-ico { background: var(--chip-off); box-shadow: inset 0 2px 5px var(--deep), 0 1px 0 rgba(255, 255, 255, 0.12); }
+:root[data-theme="skeuomorphism"] .qtile.on .qtile-ico {
+  background: radial-gradient(circle at 34% 26%, rgba(255, 255, 255, calc(0.85 * var(--gl))) 0, rgba(255, 255, 255, 0) 42%), var(--olive); color: var(--on-olive);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--olive) 75%, transparent), inset 0 -4px 6px rgba(0, 0, 0, 0.3), inset 0 2px 2px rgba(255, 255, 255, 0.55);
+}
+:root[data-theme="skeuomorphism"] .qtile:hover { filter: brightness(1.06); }
+/* sliders: a groove with a lit fill and a metal knob */
+/* sliders: see "Volume / brightness" at the end of this file */
+:root[data-theme="skeuomorphism"] .rng { background: var(--card); box-shadow: inset 0 2px 4px var(--deep), 0 1px 0 rgba(255, 255, 255, 0.12); }
+:root[data-theme="skeuomorphism"] .rng::-webkit-slider-thumb { background: radial-gradient(circle at 36% 28%, #fff 0, #d8dadf 40%, #8b8f97 100%); border: 0; box-shadow: 0 2px 5px #000a, inset 0 -2px 3px #0004; }
+:root[data-theme="skeuomorphism"] .swatch { box-shadow: inset 0 -3px 5px #0006, inset 0 2px 2px #fff6, 0 2px 4px #0008; }
+:root[data-theme="skeuomorphism"] .swatch.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--olive), 0 0 12px var(--olive); }
+:root[data-theme="skeuomorphism"] .tdot, :root[data-theme="skeuomorphism"] .udot { box-shadow: 0 0 8px 1px var(--olive); }
+:root[data-theme="skeuomorphism"] .check { background: var(--card); box-shadow: inset 0 2px 3px var(--deep); border-color: transparent; }
+:root[data-theme="skeuomorphism"] .todo.done .check { background: var(--olive); box-shadow: 0 0 8px color-mix(in srgb, var(--olive) 60%, transparent); }
+:root[data-theme="skeuomorphism"] .prow-ico, :root[data-theme="skeuomorphism"] .aico, :root[data-theme="skeuomorphism"] .cthumb { box-shadow: inset 0 2px 4px var(--deep), 0 1px 0 rgba(255, 255, 255, 0.1); }
+:root[data-theme="skeuomorphism"] .prow.sel { box-shadow: inset 0 2px 6px var(--deep), inset 0 0 0 1.5px var(--olive-dim); }
+:root[data-theme="skeuomorphism"] :is(.crow.sel, .tile.sel, .tree-row.on, .shelf-nav.on) { box-shadow: inset 0 2px 5px var(--deep); }
+:root[data-theme="skeuomorphism"] .selpill { box-shadow: inset 0 2px 5px var(--deep); }
+:root[data-theme="skeuomorphism"] .mcard.wide .mc-art { box-shadow: inset 0 1px 0 var(--hi), 0 3px 6px var(--drop); }
+:root[data-theme="skeuomorphism"] .wncard { background: linear-gradient(180deg, var(--m-hi), var(--bg) 30%, var(--m-lo)); box-shadow: inset 0 1px 0 var(--hi), 0 24px 70px #000c; }
+
+/* ============================================================================================
+   Volume / brightness bars (Skeuomorphism)
+   The fill is an inset pill with a full round cap. The icon plate (left) and the handle (right) are circles
+   CONCENTRIC with the caps, so every curve shares one centre and the same ring of track shows around them.
+     track 56px  =  5px inset + 46px fill + 5px inset;   icon 38px (4px ring);   handle 34px (6px ring)
+   The fill runs from "just the icon" (0%) to "almost the full bar" (100%), the gradient is laid over the WHOLE
+   bar (it no longer squashes on short fills) and the handle hides itself while it would sit on the icon.
+   ============================================================================================ */
+:root[data-theme="skeuomorphism"] .bslider {
+  --pad: 5px; --cap: 46px; --knob: 34px;
+  container-type: inline-size; /* 100cqw = the bar's width: the fill and its gradient are measured against it */
+  padding: 0; /* container units measure the CONTENT box, so the gaps live on the icon and the value instead */
+}
+:root[data-theme="skeuomorphism"] .bs-ico {
+  width: 38px; height: 38px; margin-left: 9px; border-radius: 50%;
+  background: color-mix(in srgb, var(--solid) 88%, transparent);
+}
+:root[data-theme="skeuomorphism"] .bs-val {
+  width: auto; min-width: 58px; height: 32px; padding: 0 12px; margin-right: 11px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 16px; font-weight: 500;
+  background: color-mix(in srgb, var(--solid) 88%, transparent);
+}
+:root[data-theme="skeuomorphism"] .bs-fill {
+  left: var(--pad); top: var(--pad); bottom: var(--pad); right: auto; border-radius: 999px;
+  width: calc(var(--v) - var(--pad) * 2); /* fallback if container units are missing */
+  width: calc(var(--cap) + (100cqw - var(--pad) * 2 - var(--cap)) * var(--vn, 0) / 100);
+  background-size: 100% 100%, calc(100cqw - var(--pad) * 2) 100%; background-repeat: no-repeat;
+  transition: width 90ms linear;
+}
+:root[data-theme="skeuomorphism"] .bs-track { inset: 0 calc(var(--pad) + var(--cap) / 2); }
+:root[data-theme="skeuomorphism"] .bs-tick {
+  left: var(--v); width: var(--knob); height: var(--knob); margin: calc(var(--knob) / -2) 0 0 calc(var(--knob) / -2);
+  border-radius: 50%; transition: left 90ms linear, opacity 160ms ease, transform 160ms ease;
+}
+:root[data-theme="skeuomorphism"] .bslider:is(.zero, .max) .bs-tick { opacity: 0; transform: scale(0.5); } /* it would sit on the icon (0%) or under the % plate (~100%) */
+
+/* skeuomorphism: a lit LED bar and a brushed-metal knob with a dimple, in a groove */
+:root[data-theme="skeuomorphism"] .bs-fill {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, calc(0.5 * var(--gl))), rgba(255, 255, 255, 0) 55%);
+  background-color: var(--olive);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--olive) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 5px rgba(0, 0, 0, 0.25);
+}
+:root[data-theme="skeuomorphism"] .bs-tick {
+  background: radial-gradient(circle at 36% 26%, #ffffff 0, #dcdde2 36%, #8b8f97 100%);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55), inset 0 -3px 4px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+:root[data-theme="skeuomorphism"] .bs-tick::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: radial-gradient(circle at 60% 72%, rgba(255, 255, 255, 0.7) 0, rgba(255, 255, 255, 0) 55%), linear-gradient(180deg, #7b7f88, #c2c4ca);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+:root[data-theme="skeuomorphism"] :is(.bs-ico, .bs-val) { box-shadow: inset 0 2px 4px var(--deep), 0 1px 0 rgba(255, 255, 255, 0.12); }

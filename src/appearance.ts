@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isThemeId, resolveValues, themeDef, themeVars, type ThemeId, type Values } from "./themes";
 
 /** The island's own colour and see-through-ness, remembered across restarts. */
 export type Appearance = {
@@ -10,11 +11,22 @@ export type Appearance = {
   panel: PanelStyle;
   /** Text colour on the filled tiles and slider bars, "#rrggbb"; null picks white or dark automatically. */
   textColor: string | null;
+  /** Which theme is drawn. "minimal" is the original look; the others are in themes.ts / themes.css. */
+  theme: ThemeId;
+  /** What the user changed in each of the other themes (colours, sliders). Missing keys use the theme's defaults. */
+  themeOpts: Partial<Record<ThemeId, Values>>;
 };
 
 export type PanelStyle = "classic" | "filled";
 
-export const DEFAULT_APPEARANCE: Appearance = { color: "#0e0d09", opacity: 100, panel: "classic", textColor: null };
+export const DEFAULT_APPEARANCE: Appearance = {
+  color: "#0e0d09",
+  opacity: 100,
+  panel: "classic",
+  textColor: null,
+  theme: "minimal",
+  themeOpts: {},
+};
 /** Accent of the filled style while the island colour is the default one. */
 export const DEFAULT_ACCENT = "#5e592c";
 export const LIGHT_TEXT = "#ffffff";
@@ -73,7 +85,14 @@ function load(): Appearance {
       const opacity = typeof j.opacity === "number" ? clampOpacity(j.opacity) : DEFAULT_APPEARANCE.opacity;
       const panel: PanelStyle = j.panel === "filled" ? "filled" : "classic";
       const textColor = typeof j.textColor === "string" && /^#[0-9a-f]{6}$/i.test(j.textColor) ? j.textColor.toLowerCase() : null;
-      return { color, opacity, panel, textColor };
+      const theme: ThemeId = isThemeId(j.theme) ? j.theme : "minimal";
+      const themeOpts: Partial<Record<ThemeId, Values>> = {};
+      if (j.themeOpts && typeof j.themeOpts === "object") {
+        for (const id of Object.keys(j.themeOpts)) {
+          if (isThemeId(id) && id !== "minimal") themeOpts[id] = resolveValues(id, j.themeOpts[id]);
+        }
+      }
+      return { color, opacity, panel, textColor, theme, themeOpts };
     }
   } catch {
     /* storage unavailable or corrupt: fall back to the default look */
@@ -139,8 +158,28 @@ function applyPanel(a: Appearance) {
   else root.removeAttribute("data-panel");
 }
 
+// The properties the current theme put on <html>, so switching theme (or back to Minimal) removes exactly those.
+let themeProps: string[] = [];
+
+function clearTheme() {
+  const root = document.documentElement;
+  themeProps.forEach((k) => root.style.removeProperty(k));
+  themeProps = [];
+  root.removeAttribute("data-theme");
+}
+
 function apply(a: Appearance) {
   const style = document.documentElement.style;
+  clearTheme();
+  if (a.theme !== "minimal") {
+    const root = document.documentElement;
+    const vars = themeVars(a.theme, resolveValues(a.theme, a.themeOpts[a.theme]));
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+    themeProps = Object.keys(vars);
+    root.removeAttribute("data-panel"); // the "filled" Controls style belongs to Minimal
+    root.setAttribute("data-theme", a.theme);
+    return;
+  }
   applyPanel(a);
   if (isDefaultAppearance(a)) {
     // Untouched: let the stylesheet's own palette through, pixel for pixel.
@@ -169,6 +208,8 @@ export function setAppearance(patch: Partial<Appearance>) {
     opacity: clampOpacity(patch.opacity ?? current.opacity),
     panel: patch.panel ?? current.panel,
     textColor: patch.textColor === undefined ? current.textColor : patch.textColor,
+    theme: patch.theme ?? current.theme,
+    themeOpts: patch.themeOpts ?? current.themeOpts,
   };
   current = next;
   apply(next);
@@ -178,6 +219,33 @@ export function setAppearance(patch: Partial<Appearance>) {
     /* storage unavailable */
   }
   subs.forEach((f) => f());
+}
+
+/** Switch theme. Each theme remembers its own colours, so switching back finds them as they were. */
+export const setTheme = (theme: ThemeId) => setAppearance({ theme });
+
+/** Change one or more options (colours, sliders) of a theme. */
+export function setThemeOpts(id: ThemeId, patch: Values) {
+  setAppearance({
+    themeOpts: { ...current.themeOpts, [id]: resolveValues(id, { ...resolveValues(id, current.themeOpts[id]), ...patch }) },
+  });
+}
+
+/** One theme back to its own defaults. */
+export function resetTheme(id: ThemeId) {
+  const rest = { ...current.themeOpts };
+  delete rest[id];
+  setAppearance({ themeOpts: rest });
+}
+
+/** The theme's options as they are now: defaults with the user's changes on top. */
+export const themeValues = (a: Appearance, id: ThemeId): Values => resolveValues(id, a.themeOpts[id]);
+
+/** True while a theme's options are all at their defaults. */
+export function isDefaultTheme(a: Appearance, id: ThemeId): boolean {
+  const def = themeDef(id).defaults;
+  const now = themeValues(a, id);
+  return Object.keys(def).every((k) => now[k] === def[k]);
 }
 
 /** Back to the original colour and opacity; the chosen panel style and text colour stay. */
