@@ -229,10 +229,22 @@ fn enable_autostart_on_first_run(app: &tauri::App) {
         return;
     }
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(&marker, b"1");
-    if AUTOSTART_BY_DEFAULT {
-        if let Err(e) = app.autolaunch().enable() {
-            eprintln!("Could not enable launch at login: {e}");
+    // Only write the marker once the decision has really been applied. A failed enable (say,
+    // Windows started us before Explorer could take the entry) used to be forgotten by the
+    // marker being written first, so the switch stayed off for good. Leave the marker out
+    // and the next launch tries again instead.
+    let applied = if AUTOSTART_BY_DEFAULT {
+        match app.autolaunch().enable() {
+            Ok(()) => true,
+            Err(e) => {
+                eprintln!("Could not enable launch at login: {e}");
+                false
+            }
         }
+    } else {
+        true
+    };
+    if applied {
+        let _ = std::fs::write(&marker, b"1");
     }
 }
