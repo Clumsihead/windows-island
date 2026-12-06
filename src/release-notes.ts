@@ -4,8 +4,9 @@
  * panel prefers it over the hand-written CHANGELOG in changelog.ts.
  */
 export const RELEASE_NOTES: { version: string; items: string[] } = {
-  version: "0.5.5",
+  version: "0.5.6",
   items: [
-    "Minor changes and fixes like Apps tab icons, shelf fixes and improvements",
+    "Add Neobrutalism and Skeuomorphism themes",
+    "Keep launch at login across updates",
   ],
 };
