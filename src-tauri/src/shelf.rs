@@ -541,16 +541,15 @@ pub fn shelf_copy_into(dir: String, paths: Vec<String>) -> Result<usize, String>
 #[implement(IDropSource)]
 struct DragSource;
 
-/// The island handle and drag log for the drag currently in progress, so `QueryContinueDrag` can
-/// fold the island away at the release moment, before the drop target starts its copy.
-static DRAG_CONTEXT: Mutex<Option<(AppHandle, Option<PathBuf>)>> = Mutex::new(None);
+/// The island handle for the drag currently in progress, so `QueryContinueDrag` can fold the
+/// island away at the release moment, before the drop target starts its copy.
+static DRAG_CONTEXT: Mutex<Option<AppHandle>> = Mutex::new(None);
 
 /// Runs when the drag is released or cancelled, while `DoDragDrop` is still on the stack and
 /// BEFORE the drop target's slow Drop runs. Hides the island now instead of after the copy.
-fn end_drag_now(reason: &str) {
-    let ctx = DRAG_CONTEXT.lock().unwrap().clone();
-    if let Some((app, log)) = ctx {
-        drag_log(&log, format!("drag ended at release ({reason})"));
+fn end_drag_now() {
+    let app = DRAG_CONTEXT.lock().unwrap().clone();
+    if let Some(app) = app {
         crate::island::minimize_now(&app);
         app.state::<Island>().drag_out.store(false, SeqCst);
     }
@@ -563,7 +562,7 @@ impl IDropSource_Impl for DragSource_Impl {
         grfkeystate: windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS,
     ) -> windows::core::HRESULT {
         if fescapepressed.as_bool() {
-            end_drag_now("cancel");
+            end_drag_now();
             return DRAGDROP_S_CANCEL;
         }
         // Left button still down: keep dragging. Released: the drop is done. The key state OLE
@@ -575,7 +574,7 @@ impl IDropSource_Impl for DragSource_Impl {
             // Fold the island away now: Explorer's Drop handler copies the file synchronously
             // inside DoDragDrop, so waiting for DoDragDrop to return leaves the island stuck
             // open for the whole copy.
-            end_drag_now("drop");
+            end_drag_now();
             return DRAGDROP_S_DROP;
         }
         windows::core::HRESULT(0)
@@ -802,7 +801,7 @@ pub fn shelf_drag_out(app: AppHandle, paths: Vec<String>) -> Result<(), String> 
     app.state::<Island>().drag_out.store(true, SeqCst);
     let handle = app.clone();
     let log = app.path().app_data_dir().ok().map(|d| d.join("shelf-drag.log"));
-    *DRAG_CONTEXT.lock().unwrap() = Some((app.clone(), log.clone()));
+    *DRAG_CONTEXT.lock().unwrap() = Some(app.clone());
     // Thread that owns the island window; the drag thread shares its input queue so OLE receives
     // the mouse moves and the button release that drive the drag.
     let ui_thread = app
@@ -821,12 +820,6 @@ pub fn shelf_drag_out(app: AppHandle, paths: Vec<String>) -> Result<(), String> 
         }
         let drag_thread = unsafe { GetCurrentThreadId() };
         let attached = unsafe { AttachThreadInput(drag_thread, ui_thread, true) }.as_bool();
-        drag_log(
-            &log,
-            format!(
-                "drag thread started (com {co:?}, ole {ole:?}, attached {attached})"
-            ),
-        );
         if let Err(e) = unsafe { drag_source(&paths, &log) } {
             drag_log(&log, format!("error: {e}"));
             eprintln!("shelf drag-out: {e}");
