@@ -245,6 +245,20 @@ pub fn apply_visibility(app: &AppHandle) {
     }
 }
 
+/// Collapses the island right away from any thread, and makes its window click-through so it
+/// never blocks the desktop while the main thread may still be busy in a modal loop (for example
+/// OLE's drag loop waiting for a slow drop target to finish its copy).
+pub fn minimize_now(app: &AppHandle) {
+    set_expanded(app, false);
+    let st = app.state::<Island>();
+    st.held.store(false, SeqCst);
+    if st.click_through.swap(true, SeqCst) {
+        if let Some(win) = app.get_webview_window(LABEL) {
+            set_click_through(&win, true);
+        }
+    }
+}
+
 pub fn set_expanded(app: &AppHandle, next: bool) {
     let st = app.state::<Island>();
     if st.expanded.swap(next, SeqCst) == next {

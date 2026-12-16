@@ -538,6 +538,21 @@ pub fn shelf_copy_into(dir: String, paths: Vec<String>) -> Result<usize, String>
 #[implement(IDropSource)]
 struct DragSource;
 
+/// The island handle and drag log for the drag currently in progress, so `QueryContinueDrag` can
+/// fold the island away at the release moment, before the drop target starts its copy.
+static DRAG_CONTEXT: Mutex<Option<(AppHandle, Option<PathBuf>)>> = Mutex::new(None);
+
+/// Runs when the drag is released or cancelled, while `DoDragDrop` is still on the stack and
+/// BEFORE the drop target's slow Drop runs. Hides the island now instead of after the copy.
+fn end_drag_now(reason: &str) {
+    let ctx = DRAG_CONTEXT.lock().unwrap().clone();
+    if let Some((app, log)) = ctx {
+        drag_log(&log, format!("drag ended at release ({reason})"));
+        crate::island::minimize_now(&app);
+        app.state::<Island>().drag_out.store(false, SeqCst);
+    }
+}
+
 impl IDropSource_Impl for DragSource_Impl {
     fn QueryContinueDrag(
         &self,
@@ -545,6 +560,7 @@ impl IDropSource_Impl for DragSource_Impl {
         grfkeystate: windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS,
     ) -> windows::core::HRESULT {
         if fescapepressed.as_bool() {
+            end_drag_now("cancel");
             return DRAGDROP_S_CANCEL;
         }
         // Left button still down: keep dragging. Released: the drop is done. The key state OLE
@@ -553,6 +569,10 @@ impl IDropSource_Impl for DragSource_Impl {
         let left_down = grfkeystate.0 & 0x0001 != 0
             || unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } < 0;
         if !left_down {
+            // Fold the island away now: Explorer's Drop handler copies the file synchronously
+            // inside DoDragDrop, so waiting for DoDragDrop to return leaves the island stuck
+            // open for the whole copy.
+            end_drag_now("drop");
             return DRAGDROP_S_DROP;
         }
         windows::core::HRESULT(0)
@@ -780,14 +800,17 @@ pub fn shelf_drag_out(app: AppHandle, paths: Vec<String>) -> Result<(), String> 
     app.state::<Island>().drag_out.store(true, SeqCst);
     let handle = app.clone();
     let log = app.path().app_data_dir().ok().map(|d| d.join("shelf-drag.log"));
+    *DRAG_CONTEXT.lock().unwrap() = Some((app.clone(), log.clone()));
     app.run_on_main_thread(move || {
         if let Err(e) = unsafe { drag_source(&paths, &log) } {
             drag_log(&log, format!("error: {e}"));
             eprintln!("shelf drag-out: {e}");
         }
+        *DRAG_CONTEXT.lock().unwrap() = None;
         handle.state::<Island>().drag_out.store(false, SeqCst);
     })
     .map_err(|e| {
+        *DRAG_CONTEXT.lock().unwrap() = None;
         app.state::<Island>().drag_out.store(false, SeqCst);
         e.to_string()
     })
