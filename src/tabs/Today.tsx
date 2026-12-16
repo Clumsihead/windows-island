@@ -3,22 +3,106 @@ import { ArrowRight, Plus, Trash2 } from "lucide-react";
 import { useClock, useHour24, useLocal } from "../hooks";
 import { Ring } from "../ui";
 import { timer, useTimer } from "../timer";
-import { describe, useWeather } from "../weather";
+import { describe, usePlace, useWeather } from "../weather";
+import { sunTimes } from "../sun";
 import type { TabProps } from "../App";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+// Geometry of the sun path arc, in SVG user units (viewBox 0 0 200 58).
+const SUN = { w: 200, h: 58, cx: 100, cy: 50, rx: 92, ry: 38 };
+
+/** Short time for the sunrise / sunset labels: "7:06 AM" in 12-hour mode. */
+function sunTime(d: Date, h24: boolean): string {
+  const text = d.toLocaleTimeString([], h24
+    ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
+    : { hour: "numeric", minute: "2-digit", hour12: true });
+  return text.replace(/\s+/g, " ");
+}
+
+function timeLeft(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 60000));
+  if (total < 1) return "<1 min";
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h > 0 ? `${h} h ${m} min` : `${m} min`;
+}
+
 function ClockCard() {
   const now = useClock();
   const [h24, toggle] = useHour24();
+  const { place, failed } = usePlace();
   const hours = h24 ? now.getHours() : now.getHours() % 12 || 12;
-  const date = `${now.toLocaleDateString(undefined, { weekday: "short" })} ${now.getDate()}`;
+  const date = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+
+  // Sun path for today at the cached location. Before sunrise the dot waits at sunrise; after
+  // sunset it waits at sunset, and the countdown points at the next sunrise.
+  const sun = place ? sunTimes(now, place.lat, place.lon) : null;
+  let progress = 0;
+  let event: { kind: "sunrise" | "sunset"; at: Date } | null = null;
+  if (sun && !sun.polar && sun.sunrise && sun.sunset) {
+    const rise = sun.sunrise.getTime();
+    const set = sun.sunset.getTime();
+    const t = now.getTime();
+    if (t < rise) {
+      progress = 0;
+      event = { kind: "sunrise", at: sun.sunrise };
+    } else if (t >= set) {
+      progress = 1;
+      const tomorrow = new Date(now);
+      tomorrow.setDate(now.getDate() + 1);
+      const next = place ? sunTimes(tomorrow, place.lat, place.lon).sunrise : null;
+      if (next) event = { kind: "sunrise", at: next };
+    } else {
+      progress = (t - rise) / (set - rise);
+      event = { kind: "sunset", at: sun.sunset };
+    }
+  }
+  const theta = Math.PI * (1 - progress);
+  const dotX = SUN.cx + SUN.rx * Math.cos(theta);
+  const dotY = SUN.cy - SUN.ry * Math.sin(theta);
+  const left = SUN.cx - SUN.rx;
+  const right = SUN.cx + SUN.rx;
+  const arc = `M ${left} ${SUN.cy} A ${SUN.rx} ${SUN.ry} 0 0 1 ${right} ${SUN.cy}`;
+  const passed = `M ${left} ${SUN.cy} A ${SUN.rx} ${SUN.ry} 0 0 1 ${dotX.toFixed(2)} ${dotY.toFixed(2)}`;
+
   return (
     <button className="card clockcard" onClick={toggle} title={h24 ? "Switch to 12-hour" : "Switch to 24-hour"}>
-      <span className="clock-big">{pad(hours)}</span>
-      <span className="clock-dots"><i /><i /><i /></span>
-      <span className="clock-big">{pad(now.getMinutes())}</span>
-      <small>{h24 ? date : `${now.getHours() < 12 ? "AM" : "PM"} • ${date}`}</small>
+      <span className="clock-time">
+        <span className="clock-big">{pad(hours)}:{pad(now.getMinutes())}</span>
+        {!h24 && <span className="clock-ampm">{now.getHours() < 12 ? "AM" : "PM"}</span>}
+      </span>
+      <span className="clock-date">{date}</span>
+      {place && sun && !sun.polar ? (
+        <>
+          <svg className="sun" viewBox={`0 0 ${SUN.w} ${SUN.h}`} aria-hidden="true">
+            <line className="sun-horizon" x1="0" y1={SUN.cy} x2={SUN.w} y2={SUN.cy} />
+            <path className="sun-arc" d={arc} />
+            {progress > 0.0005 && <path className="sun-passed" d={passed} />}
+            <circle className="sun-halo" cx={dotX} cy={dotY} r="9" />
+            <circle className="sun-dot" cx={dotX} cy={dotY} r="4.2" />
+          </svg>
+          <span className="sun-times">
+            <span>{sun.sunrise ? sunTime(sun.sunrise, h24) : ""}</span>
+            <span>{sun.sunset ? sunTime(sun.sunset, h24) : ""}</span>
+          </span>
+          {event && (
+            <span className="sun-count">
+              {event.kind === "sunset" ? "Sunset" : "Sunrise"} in {timeLeft(event.at.getTime() - now.getTime())}
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="sun-missing">
+          {!place
+            ? failed
+              ? "Sun times unavailable"
+              : "Loading sun times…"
+            : sun?.polar === "day"
+            ? "Sun up all day"
+            : "Sun down all night"}
+        </span>
+      )}
     </button>
   );
 }

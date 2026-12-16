@@ -285,15 +285,23 @@ small { font-size: 12.5px; color: var(--muted); }
 .speed-nums b { font-size: 30px; font-weight: 600; }
 
 /* ============ today ============ */
-.today { height: 100%; display: grid; grid-template-columns: 188px 1fr 348px; gap: 12px; }
+.today { height: 100%; display: grid; grid-template-columns: 236px 1fr 348px; gap: 12px; }
 .col-left { display: grid; grid-template-rows: 1.5fr 1fr; gap: 12px; min-height: 0; }
 .col-mid { display: grid; grid-template-rows: 1.05fr 1fr; gap: 12px; min-height: 0; }
-.clockcard { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--text); }
-.clock-big { font-size: 52px; font-weight: 500; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
-.clock-dots { display: flex; gap: 7px; margin: 4px 0; }
-.clock-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--olive); }
-.clock-dots i:nth-child(2) { opacity: 0.6; } .clock-dots i:nth-child(3) { opacity: 0.35; }
-.clockcard small { margin-top: 8px; font-size: 14px; }
+.clockcard { display: flex; flex-direction: column; align-items: stretch; justify-content: center; padding: 14px 18px; color: var(--text); text-align: left; }
+.clock-time { display: flex; align-items: baseline; justify-content: center; gap: 7px; }
+.clock-big { font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.clock-ampm { font-size: 13px; font-weight: 400; color: var(--muted); letter-spacing: 0.3px; }
+.clock-date { margin-top: 4px; font-size: 12.5px; line-height: 1.25; color: var(--muted); text-align: center; }
+.sun { display: block; width: 100%; height: auto; margin: 10px 0 5px; overflow: visible; }
+.sun-horizon { stroke: var(--muted); stroke-opacity: 0.35; stroke-width: 1; }
+.sun-arc { fill: none; stroke: var(--muted); stroke-opacity: 0.8; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 3 5; }
+.sun-passed { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; }
+.sun-halo { fill: var(--text); opacity: 0.16; }
+.sun-dot { fill: var(--text); }
+.sun-times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sun-count { margin-top: 8px; font-size: 13px; color: var(--text); white-space: nowrap; }
+.sun-missing { margin-top: 18px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .weather { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
 .wx-icon { color: #f4c63d; }
 .wx-temp { font-size: 30px; font-weight: 600; }

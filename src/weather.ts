@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun } from "lucide-react";
 
 export type Weather = { temp: number; code: number; city: string; at: number };
-type Place = { lat: number; lon: number; city: string; at: number };
+export type Place = { lat: number; lon: number; city: string; at: number };
 
 const KEY = "island.weather";
 const PLACE_KEY = "island.weather-place";
@@ -94,13 +94,64 @@ async function locate(): Promise<Place> {
   throw new Error("no location provider answered");
 }
 
+const PLACE_EVENT = "island:place";
+
 /** The location is kept for a day: it rarely changes, and looking it up is the fragile part. */
-async function place(): Promise<Place> {
+let pendingPlace: Promise<Place> | null = null;
+async function getPlace(): Promise<Place> {
   const known = read<Place>(PLACE_KEY);
   if (known && typeof known.lat === "number" && Date.now() - known.at < PLACE_MAX_AGE) return known;
-  const found = await locate();
-  write(PLACE_KEY, found);
-  return found;
+  if (!pendingPlace) {
+    pendingPlace = locate()
+      .then((found) => {
+        write(PLACE_KEY, found);
+        window.dispatchEvent(new Event(PLACE_EVENT));
+        return found;
+      })
+      .finally(() => {
+        pendingPlace = null;
+      });
+  }
+  return pendingPlace;
+}
+
+/**
+ * The rough location the weather card already uses, shared with the sun path on the clock card.
+ * Nothing new is requested: it reads the cached place, and only looks it up when there is none.
+ */
+export function usePlace(): { place: Place | null; failed: boolean } {
+  const cached = (): Place | null => {
+    const p = read<Place>(PLACE_KEY);
+    return p && typeof p.lat === "number" && typeof p.lon === "number" ? p : null;
+  };
+  const [place, setPlace] = useState<Place | null>(cached);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const onPlace = () => {
+      const p = cached();
+      if (alive && p) {
+        setPlace(p);
+        setFailed(false);
+      }
+    };
+    window.addEventListener(PLACE_EVENT, onPlace);
+    getPlace()
+      .then((p) => {
+        if (alive) {
+          setPlace(p);
+          setFailed(false);
+        }
+      })
+      .catch(() => {
+        if (alive) setFailed(true);
+      });
+    return () => {
+      alive = false;
+      window.removeEventListener(PLACE_EVENT, onPlace);
+    };
+  }, []);
+  return { place, failed };
 }
 
 async function current(p: Place): Promise<Weather> {
@@ -134,7 +185,7 @@ export function useWeather(): { weather: Weather | null; failed: boolean; loadin
     busy.current = true;
     setLoading(true);
     try {
-      const next = await current(await place());
+      const next = await current(await getPlace());
       write(KEY, next);
       setWeather(next);
       setFailed(false);
