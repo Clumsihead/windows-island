@@ -95,7 +95,7 @@ Appearance and a few view preferences are kept in the webview's local storage in
 
 Settings → *Theme* switches between three looks. Each theme remembers its own colours.
 
-- **Minimal** — the original dark, rounded look (island colour, transparency, Controls style).
+- **Minimal** — the original dark, rounded look (island colour, transparency, Island Style).
 - **Neobrutalism** — flat colour blocks, thick outlines, hard offset shadows. Colours: surface, accent, pop, outline; sliders: outline width, shadow offset, roundness.
 - **Skeuomorphism** — brushed/grained material, recessed wells, glossy buttons, glowing LEDs. Colours: material, LED; sliders: depth, gloss, texture.
 

@@ -311,11 +311,11 @@ export default function SettingsTab({ flash, update, installing, updatePct, onIn
         <h4>MINIMAL</h4>
         <div className="srow">
           <div>
-            Controls style
+            Island Style
             <small>{look.panel === "filled" ? "Tiles and bars filled with your island colour" : "The original grey tiles"}</small>
           </div>
-          <div className="seg" role="group" aria-label="Controls style">
-            {([["classic", "Classic"], ["filled", "Filled"]] as const).map(([key, label]) => (
+          <div className="seg" role="group" aria-label="Island Style">
+            {([["classic", "Classic"], ["filled", "Legacy"]] as const).map(([key, label]) => (
               <button key={key} className={look.panel === key ? "on" : ""} aria-pressed={look.panel === key}
                 onClick={() => setAppearance({ panel: key })}>
                 {label}

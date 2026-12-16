@@ -7,7 +7,7 @@ export type Appearance = {
   color: string;
   /** Opacity in percent: 100 is solid, lower lets the desktop show through. */
   opacity: number;
-  /** Controls panel look: "classic" (grey tiles, white chips) or "filled" (tiles filled with an accent colour). */
+  /** Island Style: "classic" (grey tiles, white chips) or "filled" (shown as "Legacy": tiles filled with an accent colour). */
   panel: PanelStyle;
   /** Text colour on the filled tiles and slider bars, "#rrggbb"; null picks white or dark automatically. */
   textColor: string | null;
@@ -176,7 +176,7 @@ function apply(a: Appearance) {
     const vars = themeVars(a.theme, resolveValues(a.theme, a.themeOpts[a.theme]));
     for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
     themeProps = Object.keys(vars);
-    root.removeAttribute("data-panel"); // the "filled" Controls style belongs to Minimal
+    root.removeAttribute("data-panel"); // the "filled" Island Style (Legacy) belongs to Minimal
     root.setAttribute("data-theme", a.theme);
     return;
   }

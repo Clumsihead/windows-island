@@ -21,7 +21,7 @@ export const CHANGELOG: Record<string, Release> = {
     items: [
       "Shelf: park files and folders at the top edge, browse them in a grid or the folder tree, then drag them back out — the item's own icon travels with the cursor",
       "Drop files straight into an open folder to copy them in",
-      "A second Controls style with filled tiles, plus island colour, hue, intensity, brightness, transparency and text colour",
+      "A second Island Style, Legacy, with filled tiles, plus island colour, hue, intensity, brightness, transparency and text colour",
       "Wallpaper changes now play a short reveal animation",
       "Updates check themselves, install in one click, and say what changed here",
     ],

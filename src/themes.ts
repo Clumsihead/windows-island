@@ -2,7 +2,7 @@
  * Visual themes of the island.
  *
  * "Minimal" is the original look and lives entirely in styles.css + appearance.ts (island colour,
- * transparency, Controls style). Every other theme is described here as DATA: a list of options the
+ * transparency, Island Style). Every other theme is described here as DATA: a list of options the
  * user can change (colours, sliders, a text-colour choice) and a set of ready-made palettes.
  *
  * `themeVars()` turns a theme's option values into CSS variables. They are set on <html> together
