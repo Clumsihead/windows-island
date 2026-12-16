@@ -23,15 +23,16 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::Graphics::Gdi::{DeleteObject, GetObjectW, BITMAP, HBITMAP};
 use windows::Win32::System::Com::{
-    CoCreateInstance, CoTaskMemFree, IDataObject, CLSCTX_INPROC_SERVER, DVASPECT_CONTENT, FORMATETC,
-    STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL,
+    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IDataObject,
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, DVASPECT_CONTENT, FORMATETC, STGMEDIUM,
+    STGMEDIUM_0, TYMED_HGLOBAL,
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
 };
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Ole::{
-    DoDragDrop, IDropSource, IDropSource_Impl, OleInitialize, CF_HDROP,
+    DoDragDrop, IDropSource, IDropSource_Impl, OleInitialize, OleUninitialize, CF_HDROP,
     DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_NONE,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
@@ -42,8 +43,10 @@ use windows::Win32::UI::Shell::{
     FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE, SHDRAGIMAGE, SHFILEOPSTRUCTW,
     SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY,
 };
+use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    GetCursorPos, GetWindowThreadProcessId, PeekMessageW, SetWindowPos, HWND_TOPMOST, MSG,
+    PM_NOREMOVE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
 };
 
 use crate::island::Island;
@@ -733,7 +736,6 @@ unsafe fn attach_drag_image(data: &IDataObject, paths: &[String], log: &Option<P
 }
 
 unsafe fn drag_source(paths: &[String], log: &Option<PathBuf>) -> Result<(), String> {
-    let _ = OleInitialize(None);
     let mut pidls: Vec<*const ITEMIDLIST> = Vec::new();
     for path in paths {
         let wide = HSTRING::from(path.as_str());
@@ -781,16 +783,16 @@ unsafe fn drag_source(paths: &[String], log: &Option<PathBuf>) -> Result<(), Str
     for pidl in pidls {
         CoTaskMemFree(Some(pidl as *const _));
     }
-    // No OleUninitialize: this runs on the main (UI) thread, whose OLE the window toolkit owns.
     Ok(())
 }
 
 /// Starts a real Windows drag so items can be dropped into Explorer, apps and uploads. Only COPY
 /// and LINK are offered, so a drag can never delete a shelf entry.
 ///
-/// The drag has to run on the main (UI) thread: the mouse button went down in a window that
-/// thread owns, and `DoDragDrop` can only track it from there. From a background thread Windows
-/// cancels the drag immediately, which is why dragging out of the shelf did nothing.
+/// The drag runs on its own STA thread with OLE initialized there (`DoDragDrop` pumps that
+/// thread's message loop). Explorer's drop handler copies the file synchronously inside
+/// `DoDragDrop`, so running it on the main UI thread froze the island for the whole copy. On a
+/// worker thread the main thread stays free for the hotkey, clicks and hover while the copy runs.
 #[tauri::command]
 pub fn shelf_drag_out(app: AppHandle, paths: Vec<String>) -> Result<(), String> {
     if paths.is_empty() {
@@ -801,19 +803,49 @@ pub fn shelf_drag_out(app: AppHandle, paths: Vec<String>) -> Result<(), String> 
     let handle = app.clone();
     let log = app.path().app_data_dir().ok().map(|d| d.join("shelf-drag.log"));
     *DRAG_CONTEXT.lock().unwrap() = Some((app.clone(), log.clone()));
-    app.run_on_main_thread(move || {
+    // Thread that owns the island window; the drag thread shares its input queue so OLE receives
+    // the mouse moves and the button release that drive the drag.
+    let ui_thread = app
+        .get_webview_window(crate::island::LABEL)
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| unsafe { GetWindowThreadProcessId(HWND(h.0 as _), None) })
+        .filter(|t| *t != 0)
+        .unwrap_or_else(|| unsafe { GetCurrentThreadId() });
+    std::thread::spawn(move || {
+        let co = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let ole = unsafe { OleInitialize(None) };
+        // Force this thread's message queue into existence before attaching its input.
+        let mut msg = MSG::default();
+        unsafe {
+            let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
+        }
+        let drag_thread = unsafe { GetCurrentThreadId() };
+        let attached = unsafe { AttachThreadInput(drag_thread, ui_thread, true) }.as_bool();
+        drag_log(
+            &log,
+            format!(
+                "drag thread started (com {co:?}, ole {ole:?}, attached {attached})"
+            ),
+        );
         if let Err(e) = unsafe { drag_source(&paths, &log) } {
             drag_log(&log, format!("error: {e}"));
             eprintln!("shelf drag-out: {e}");
         }
+        if attached {
+            unsafe {
+                let _ = AttachThreadInput(drag_thread, ui_thread, false);
+            }
+        }
         *DRAG_CONTEXT.lock().unwrap() = None;
         handle.state::<Island>().drag_out.store(false, SeqCst);
-    })
-    .map_err(|e| {
-        *DRAG_CONTEXT.lock().unwrap() = None;
-        app.state::<Island>().drag_out.store(false, SeqCst);
-        e.to_string()
-    })
+        if ole.is_ok() {
+            unsafe { OleUninitialize() };
+        }
+        if co.is_ok() {
+            unsafe { CoUninitialize() };
+        }
+    });
+    Ok(())
 }
 
 // ---- the drop card ----
