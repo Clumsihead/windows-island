@@ -441,7 +441,7 @@ export default function App() {
               {tab === "Controls" && (
                 <Controls {...tabProps} media={media} art={art} onPanel={setControlsPanel} />
               )}
-              {tab === "Today" && <Today {...tabProps} />}
+              {tab === "Today" && <Today {...tabProps} active={mode === "full"} />}
               {tab === "Stats" && <StatsTab />}
               {tab === "Clipboard" && <ClipboardTab {...tabProps} />}
               {tab === "Shelf" && <ShelfTab {...tabProps} />}

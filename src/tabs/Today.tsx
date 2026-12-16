@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
 import { useClock, useHour24, useLocal } from "../hooks";
 import { Ring } from "../ui";
@@ -11,6 +11,9 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 // Geometry of the sun path arc, in SVG user units (viewBox 0 0 200 58).
 const SUN = { w: 200, h: 58, cx: 100, cy: 50, rx: 92, ry: 38 };
+// Opening the Today tab runs the sun dot from sunrise to now once, then it stays put.
+const SUN_TRAVEL_MS = 850;
+const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
 /** Short time for the sunrise / sunset labels: "7:06 AM" in 12-hour mode. */
 function sunTime(d: Date, h24: boolean): string {
@@ -28,7 +31,7 @@ function timeLeft(ms: number): string {
   return h > 0 ? `${h} h ${m} min` : `${m} min`;
 }
 
-function ClockCard() {
+function ClockCard({ active }: { active: boolean }) {
   const now = useClock();
   const [h24, toggle] = useHour24();
   const { place, failed } = usePlace();
@@ -58,7 +61,53 @@ function ClockCard() {
       event = { kind: "sunset", at: sun.sunset };
     }
   }
-  const theta = Math.PI * (1 - progress);
+  // The opening travel: 0 at sunrise, eased up to the real current position, then null (static).
+  const [animP, setAnimP] = useState<number | null>(null);
+  const [running, setRunning] = useState(false);
+  const played = useRef(false);
+  const targetP = useRef(progress);
+  targetP.current = progress;
+  const clipId = `sun-rest-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const sunReady = !!(place && sun && !sun.polar && sun.sunrise && sun.sunset);
+
+  // Start once per visible spell, as soon as the sun path has real times. Ticks that only move the
+  // clock leave it alone; hiding the panel resets it so the next open plays again.
+  useLayoutEffect(() => {
+    if (!active) {
+      played.current = false;
+      setRunning(false);
+      setAnimP(null);
+      return;
+    }
+    if (played.current || !sunReady) return;
+    played.current = true;
+    if (progress <= 0.0005) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    setAnimP(0);
+    setRunning(true);
+  }, [active, sunReady, progress]);
+
+  useEffect(() => {
+    if (!running) return;
+    let raf = 0;
+    let start: number | null = null;
+    const tick = (t: number) => {
+      if (start === null) start = t;
+      const k = Math.min(1, (t - start) / SUN_TRAVEL_MS);
+      if (k >= 1) {
+        setAnimP(null);
+        setRunning(false);
+        return;
+      }
+      setAnimP(easeOutCubic(k) * targetP.current);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [running]);
+
+  const shown = animP ?? progress;
+  const theta = Math.PI * (1 - shown);
   const dotX = SUN.cx + SUN.rx * Math.cos(theta);
   const dotY = SUN.cy - SUN.ry * Math.sin(theta);
   const left = SUN.cx - SUN.rx;
@@ -76,9 +125,16 @@ function ClockCard() {
       {place && sun && !sun.polar ? (
         <>
           <svg className="sun" viewBox={`0 0 ${SUN.w} ${SUN.h}`} aria-hidden="true">
+            {animP !== null && (
+              <defs>
+                <clipPath id={clipId}>
+                  <rect x={dotX} y="0" width={Math.max(0, SUN.w - dotX)} height={SUN.h} />
+                </clipPath>
+              </defs>
+            )}
             <line className="sun-horizon" x1="0" y1={SUN.cy} x2={SUN.w} y2={SUN.cy} />
-            <path className="sun-arc" d={arc} />
-            {progress > 0.0005 && <path className="sun-passed" d={passed} />}
+            <path className="sun-arc" d={arc} clipPath={animP !== null ? `url(#${clipId})` : undefined} />
+            {shown > 0.0005 && <path className="sun-passed" d={passed} />}
             <circle className="sun-halo" cx={dotX} cy={dotY} r="9" />
             <circle className="sun-dot" cx={dotX} cy={dotY} r="4.2" />
           </svg>
@@ -251,10 +307,10 @@ function TodoCard() {
   );
 }
 
-export default function Today(_: TabProps) {
+export default function Today({ active = true }: TabProps & { active?: boolean }) {
   return (
     <div className="today">
-      <div className="col-left"><ClockCard /><WeatherCard /></div>
+      <div className="col-left"><ClockCard active={active} /><WeatherCard /></div>
       <div className="col-mid"><WeekCard /><TimerCard /></div>
       <TodoCard />
     </div>
