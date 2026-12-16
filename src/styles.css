@@ -306,12 +306,16 @@ small { font-size: 12.5px; color: var(--muted); }
 .wx-icon { color: #f4c63d; }
 .wx-temp { font-size: 30px; font-weight: 600; }
 .wx-stale { font-size: 11px; color: var(--muted); }
-.week { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.week { display: flex; flex-direction: column; min-height: 0; }
 .week-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; margin: 2px 0 0; }
 .wd { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 16px; }
 .wd small { font-size: 13px; }
 .wd span { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; }
 .wd span.now { background: var(--olive); color: var(--on-olive); font-weight: 500; }
+.year { margin-top: auto; }
+.year-line { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; color: var(--muted); margin-bottom: 7px; }
+.year-bar { height: 4px; border-radius: 999px; background: var(--card3); overflow: hidden; }
+.year-bar i { display: block; height: 100%; border-radius: inherit; background: var(--olive); }
 .timer { display: flex; align-items: center; gap: 22px; padding: 14px 22px; }
 .timer-text { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .timer-side { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }

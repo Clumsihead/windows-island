@@ -138,6 +138,12 @@ function WeekCard() {
     return d;
   });
   const last = days[6];
+  const yearStart = new Date(today.getFullYear(), 0, 1);
+  const yearEnd = new Date(today.getFullYear() + 1, 0, 1);
+  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const dayOfYear = Math.floor((midnight.getTime() - yearStart.getTime()) / 86400000) + 1;
+  const daysInYear = Math.round((yearEnd.getTime() - yearStart.getTime()) / 86400000);
+  const daysLeft = daysInYear - dayOfYear;
   const range =
     monday.getMonth() === last.getMonth()
       ? `${monday.toLocaleDateString(undefined, { month: "short" })} ${monday.getDate()} – ${last.getDate()}`
@@ -155,6 +161,15 @@ function WeekCard() {
             </div>
           );
         })}
+      </div>
+      <div className="year">
+        <div className="year-line">
+          <small>Day {dayOfYear} of {daysInYear}</small>
+          <small>{daysLeft === 0 ? "Last day" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}</small>
+        </div>
+        <div className="year-bar" aria-hidden="true">
+          <i style={{ width: `${(dayOfYear / daysInYear) * 100}%` }} />
+        </div>
       </div>
     </div>
   );
