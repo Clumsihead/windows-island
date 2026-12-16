@@ -154,10 +154,10 @@
 :root[data-theme="neobrutalism"] :is(.mini, .searchbar, .round-btn, .themecard) { border-radius: var(--rm); }
 :root[data-theme="neobrutalism"] .round-btn { border-radius: 50%; }
 /* small blocks */
-:root[data-theme="neobrutalism"] :is(.pillbtn, .olive-btn, .update-btn, .chip, .gear-menu, .toast, .nudge, .todo-input, .snip-form input, .pw-row, .agenda, .timer-inputs label, .presets button, .timer-btns button, .palette, .keys kbd, .srow kbd) {
+:root[data-theme="neobrutalism"] :is(.pillbtn, .olive-btn, .update-btn, .chip, .gear-menu, .toast, .nudge, .todo-input, .snip-form input, .pw-row, .timer-inputs label, .presets button, .timer-btns button, .palette, .keys kbd, .srow kbd) {
   border: var(--bw2) solid var(--ink); box-shadow: var(--sh2) var(--sh2) 0 var(--ink);
 }
-:root[data-theme="neobrutalism"] :is(.pillbtn, .olive-btn, .update-btn, .todo-input, .snip-form input, .pw-row, .agenda, .timer-inputs label, .presets button, .timer-btns button, .gear-menu, .toast, .nudge, .chip) { border-radius: var(--rm); }
+:root[data-theme="neobrutalism"] :is(.pillbtn, .olive-btn, .update-btn, .todo-input, .snip-form input, .pw-row, .timer-inputs label, .presets button, .timer-btns button, .gear-menu, .toast, .nudge, .chip) { border-radius: var(--rm); }
 :root[data-theme="neobrutalism"] :is(.todo-input button, .snip-form button) { border-radius: var(--rs); border: var(--bw2) solid var(--ink); }
 :root[data-theme="neobrutalism"] .nudge-x { border-radius: var(--rs); }
 :root[data-theme="neobrutalism"] .presets button.on { background: var(--pop); color: var(--on-pop); }
@@ -268,10 +268,10 @@
 }
 
 /* wells (cut into the surface) */
-:root[data-theme="skeuomorphism"] :is(.card, .gauge, .mini, .sgroup, .cpanel, .cpreview, .searchbar, .mcard.wide, .bslider, .timer-inputs label, .pw-row, .todo-input, .snip-form input, .agenda, .cprev-main, .themecard) {
+:root[data-theme="skeuomorphism"] :is(.card, .gauge, .mini, .sgroup, .cpanel, .cpreview, .searchbar, .mcard.wide, .bslider, .timer-inputs label, .pw-row, .todo-input, .snip-form input, .cprev-main, .themecard) {
   box-shadow: inset 0 2px 6px var(--deep), inset 0 0 0 1px rgba(0, 0, 0, 0.18), 0 1px 0 rgba(255, 255, 255, calc(0.04 + 0.16 * var(--gl)));
 }
-:root[data-theme="skeuomorphism"] .agenda, :root[data-theme="skeuomorphism"] .timer-inputs label { background: color-mix(in srgb, var(--card) 70%, black); }
+:root[data-theme="skeuomorphism"] .timer-inputs label { background: color-mix(in srgb, var(--card) 70%, black); }
 :root[data-theme="skeuomorphism"] .themecard.on { box-shadow: inset 0 2px 6px var(--deep), 0 0 0 2px var(--olive), 0 0 14px color-mix(in srgb, var(--olive) 50%, transparent); border-color: transparent; }
 
 /* raised, glossy parts */

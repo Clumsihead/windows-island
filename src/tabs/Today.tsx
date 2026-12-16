@@ -156,13 +156,6 @@ function WeekCard() {
           );
         })}
       </div>
-      <div className="agenda">
-        <i />
-        <div>
-          <b>Calendar not connected</b>
-          <small>Event sync is planned for a later version</small>
-        </div>
-      </div>
     </div>
   );
 }

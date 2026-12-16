@@ -306,15 +306,12 @@ small { font-size: 12.5px; color: var(--muted); }
 .wx-icon { color: #f4c63d; }
 .wx-temp { font-size: 30px; font-weight: 600; }
 .wx-stale { font-size: 11px; color: var(--muted); }
-.week { padding-bottom: 12px; display: flex; flex-direction: column; min-height: 0; }
-.week-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; margin: 2px 0 10px; }
+.week { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.week-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; margin: 2px 0 0; }
 .wd { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 16px; }
 .wd small { font-size: 13px; }
 .wd span { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; }
 .wd span.now { background: var(--olive); color: var(--on-olive); font-weight: 500; }
-.agenda { margin-top: auto; display: flex; gap: 12px; align-items: center; background: var(--card3); border-radius: 18px; padding: 12px 14px; }
-.agenda i { width: 5px; align-self: stretch; border-radius: 3px; background: #f08cb4; }
-.agenda b { display: block; font-size: 15px; }
 .timer { display: flex; align-items: center; gap: 22px; padding: 14px 22px; }
 .timer-text { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .timer-side { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
