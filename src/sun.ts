@@ -86,3 +86,59 @@ export function sunTimes(date: Date, lat: number, lon: number): SunTimes {
     polar: rise.polar ?? set.polar,
   };
 }
+
+export type SunPath = {
+  /** "day": sunrise -> sunset. "night": sunset -> next sunrise. */
+  phase: "day" | "night" | null;
+  /** 0 at the left end of the shown arc, 1 at the right end. */
+  progress: number;
+  leftAt: Date | null;
+  rightAt: Date | null;
+  event: { kind: "sunrise" | "sunset"; at: Date } | null;
+};
+
+/**
+ * Which arc to show at `now` and where the dot sits on it. Day runs from today's sunrise to
+ * today's sunset. Night runs from the last sunset to the next sunrise, so before dawn it shows
+ * yesterday's sunset on the left and today's sunrise on the right.
+ */
+export function sunPath(now: Date, lat: number, lon: number): SunPath {
+  const day = sunTimes(now, lat, lon);
+  const out: SunPath = { phase: null, progress: 0, leftAt: null, rightAt: null, event: null };
+  if (day.polar || !day.sunrise || !day.sunset) return out;
+  const rise = day.sunrise.getTime();
+  const set = day.sunset.getTime();
+  const t = now.getTime();
+
+  if (t < rise) {
+    const y = new Date(now);
+    y.setDate(now.getDate() - 1);
+    const prevSet = sunTimes(y, lat, lon).sunset;
+    if (prevSet && prevSet.getTime() < rise) {
+      out.phase = "night";
+      out.leftAt = prevSet;
+      out.rightAt = day.sunrise;
+      out.progress = (t - prevSet.getTime()) / (rise - prevSet.getTime());
+    }
+    out.event = { kind: "sunrise", at: day.sunrise };
+  } else if (t >= set) {
+    const tomorrow = new Date(now);
+    tomorrow.setDate(now.getDate() + 1);
+    const nextRise = sunTimes(tomorrow, lat, lon).sunrise;
+    if (nextRise && nextRise.getTime() > set) {
+      out.phase = "night";
+      out.leftAt = day.sunset;
+      out.rightAt = nextRise;
+      out.progress = (t - set) / (nextRise.getTime() - set);
+      out.event = { kind: "sunrise", at: nextRise };
+    }
+  } else {
+    out.phase = "day";
+    out.leftAt = day.sunrise;
+    out.rightAt = day.sunset;
+    out.progress = (t - rise) / (set - rise);
+    out.event = { kind: "sunset", at: day.sunset };
+  }
+  out.progress = Math.min(1, Math.max(0, out.progress));
+  return out;
+}

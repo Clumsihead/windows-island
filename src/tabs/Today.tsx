@@ -4,7 +4,7 @@ import { useClock, useHour24, useLocal } from "../hooks";
 import { Ring } from "../ui";
 import { timer, useTimer } from "../timer";
 import { describe, usePlace, useWeather } from "../weather";
-import { sunTimes } from "../sun";
+import { sunPath, sunTimes } from "../sun";
 import type { TabProps } from "../App";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -38,29 +38,15 @@ function ClockCard({ active }: { active: boolean }) {
   const hours = h24 ? now.getHours() : now.getHours() % 12 || 12;
   const date = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
-  // Sun path for today at the cached location. Before sunrise the dot waits at sunrise; after
-  // sunset it waits at sunset, and the countdown points at the next sunrise.
+  // Sun path for the cached location. Day phase runs sunrise -> sunset; night phase runs
+  // sunset -> next sunrise (yesterday's sunset -> today's sunrise before dawn).
+  const path = place ? sunPath(now, place.lat, place.lon) : null;
+  const phase = path?.phase ?? null;
+  const progress = path?.progress ?? 0;
+  const leftAt = path?.leftAt ?? null;
+  const rightAt = path?.rightAt ?? null;
+  const event = path?.event ?? null;
   const sun = place ? sunTimes(now, place.lat, place.lon) : null;
-  let progress = 0;
-  let event: { kind: "sunrise" | "sunset"; at: Date } | null = null;
-  if (sun && !sun.polar && sun.sunrise && sun.sunset) {
-    const rise = sun.sunrise.getTime();
-    const set = sun.sunset.getTime();
-    const t = now.getTime();
-    if (t < rise) {
-      progress = 0;
-      event = { kind: "sunrise", at: sun.sunrise };
-    } else if (t >= set) {
-      progress = 1;
-      const tomorrow = new Date(now);
-      tomorrow.setDate(now.getDate() + 1);
-      const next = place ? sunTimes(tomorrow, place.lat, place.lon).sunrise : null;
-      if (next) event = { kind: "sunrise", at: next };
-    } else {
-      progress = (t - rise) / (set - rise);
-      event = { kind: "sunset", at: sun.sunset };
-    }
-  }
   // The opening travel: 0 at sunrise, eased up to the real current position, then null (static).
   const [animP, setAnimP] = useState<number | null>(null);
   const [running, setRunning] = useState(false);
@@ -68,7 +54,7 @@ function ClockCard({ active }: { active: boolean }) {
   const targetP = useRef(progress);
   targetP.current = progress;
   const clipId = `sun-rest-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const sunReady = !!(place && sun && !sun.polar && sun.sunrise && sun.sunset);
+  const sunReady = !!(place && phase && leftAt && rightAt);
 
   // Start once per visible spell, as soon as the sun path has real times. Ticks that only move the
   // clock leave it alone; hiding the panel resets it so the next open plays again.
@@ -122,7 +108,7 @@ function ClockCard({ active }: { active: boolean }) {
         {!h24 && <span className="clock-ampm">{now.getHours() < 12 ? "AM" : "PM"}</span>}
       </span>
       <span className="clock-date">{date}</span>
-      {place && sun && !sun.polar ? (
+      {place && sun && !sun.polar && phase && leftAt && rightAt ? (
         <>
           <svg className="sun" viewBox={`0 0 ${SUN.w} ${SUN.h}`} aria-hidden="true">
             {animP !== null && (
@@ -139,8 +125,8 @@ function ClockCard({ active }: { active: boolean }) {
             <circle className="sun-dot" cx={dotX} cy={dotY} r="4.2" />
           </svg>
           <span className="sun-times">
-            <span>{sun.sunrise ? sunTime(sun.sunrise, h24) : ""}</span>
-            <span>{sun.sunset ? sunTime(sun.sunset, h24) : ""}</span>
+            <span>{sunTime(leftAt, h24)}</span>
+            <span>{sunTime(rightAt, h24)}</span>
           </span>
           {event && (
             <span className="sun-count">
